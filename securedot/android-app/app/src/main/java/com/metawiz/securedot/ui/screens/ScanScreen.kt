@@ -1,0 +1,348 @@
+package com.metawiz.securedot.ui.screens
+
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import com.metawiz.securedot.audio.HumanVoiceAlertPlayer
+import com.metawiz.securedot.data.Analyzer
+import com.metawiz.securedot.data.Options
+import com.metawiz.securedot.data.PreferencesStore
+import com.metawiz.securedot.data.Scan
+import com.metawiz.securedot.ml.MlKitExtractor
+import com.metawiz.securedot.ml.OfflineAsrEngine
+import com.metawiz.securedot.ui.components.ExplainableResultCard
+import com.metawiz.securedot.ui.components.dialCyberHelpline
+import com.metawiz.securedot.ui.strings.LocalizedStrings
+import com.metawiz.securedot.ui.theme.SignalColors
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+@Composable
+fun ScanScreen(
+    options: Options,
+    analyzer: Analyzer,
+    mlKit: MlKitExtractor,
+    asrEngine: OfflineAsrEngine,
+    preferences: PreferencesStore,
+    voicePlayer: HumanVoiceAlertPlayer,
+    initialText: String = "",
+    initialImageUri: Uri? = null,
+    initialAudioUri: Uri? = null,
+    autoLaunchAudioPicker: Boolean = false,
+    isShareMode: Boolean = false,
+    onBack: () -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val copy = LocalizedStrings.forLang(options.lang)
+    val playback by voicePlayer.state.collectAsState()
+
+    var inputText by remember(initialText) { mutableStateOf(initialText) }
+    var channel by remember { mutableStateOf("text") }
+    var isAnalyzing by remember { mutableStateOf(false) }
+    var statusNotice by remember { mutableStateOf<String?>(null) }
+    var result by remember { mutableStateOf<Scan?>(null) }
+
+    var edited by remember { mutableStateOf(false) }
+    val latestOptions by rememberUpdatedState(options)
+
+    // Live Protection previews only what the user types into this scanner.
+    // It never reads other apps, calls the server or increments history.
+    LaunchedEffect(inputText, edited, options.live) {
+        if (edited && options.live && inputText.isNotBlank()) {
+            delay(550)
+            result = analyzer.scan(inputText, channel, latestOptions, localOnly = true)
+        }
+    }
+
+    suspend fun analyzeSelection(resolve: suspend () -> Pair<String, String>?) {
+        if (isAnalyzing) return
+        edited = false
+        result = null
+        voicePlayer.stop()
+        isAnalyzing = true
+        statusNotice = null
+        try {
+            val (value, kind) = resolve() ?: return
+            if (value.isBlank()) {
+                statusNotice = "No readable content found. Paste the text to check it."
+                return
+            }
+            inputText = value.trim()
+            channel = kind
+            val scan = analyzer.scan(inputText, kind, latestOptions)
+            result = scan
+            preferences.recordScan(scan.type, scan.score, scan.source)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            statusNotice = "Unable to complete the check. Try again or paste the text."
+        } finally {
+            isAnalyzing = false
+        }
+    }
+
+    suspend fun runTextScan(raw: String, sourceChannel: String) =
+        analyzeSelection { raw to sourceChannel }
+
+    suspend fun runImageScan(uri: Uri, caption: String = "") = analyzeSelection {
+        val extracted = mlKit.read(uri)
+        if (extracted.isBlank()) {
+            statusNotice = "No QR code or readable text found in this image."
+            null
+        } else {
+            val combined = listOf(caption, extracted).filter { it.isNotBlank() }.joinToString("\n")
+            combined to if (combined.contains("upi://pay", ignoreCase = true)) "qr" else "text"
+        }
+    }
+
+    suspend fun runAudioScan(uri: Uri) = analyzeSelection {
+        channel = "call"
+        asrEngine.transcribe(uri).fold(
+            onSuccess = { it to "call" },
+            onFailure = { statusNotice = asrEngine.status; null }
+        )
+    }
+
+    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) scope.launch { runImageScan(uri) }
+    }
+    val audioPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) scope.launch { runAudioScan(uri) }
+    }
+
+    LaunchedEffect(initialText, initialImageUri, initialAudioUri, autoLaunchAudioPicker) {
+        when {
+            initialImageUri != null -> runImageScan(initialImageUri, initialText)
+            initialAudioUri != null -> runAudioScan(initialAudioUri)
+            initialText.isNotBlank() -> {
+                val inferred = when {
+                    initialText.contains("upi://pay", ignoreCase = true) -> "qr"
+                    initialText.startsWith("http://", true) || initialText.startsWith("https://", true) -> "url"
+                    else -> "text"
+                }
+                channel = inferred
+                runTextScan(initialText, inferred)
+            }
+            autoLaunchAudioPicker -> {
+                channel = "call"
+                statusNotice = asrEngine.status
+                if (asrEngine.isReady) audioPicker.launch("audio/*")
+            }
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose { voicePlayer.stop() }
+    }
+
+    Column(
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = 16.dp),
+    ) {
+        // Top bar
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            IconButton(
+                onClick = onBack,
+                modifier = Modifier.size(48.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                    contentDescription = "Back",
+                    modifier = Modifier.size(26.dp),
+                )
+            }
+            Text(
+                text = copy.scannerTitle,
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.weight(1f),
+            )
+        }
+
+        if (isShareMode && initialText.isBlank() && initialImageUri == null && initialAudioUri == null) {
+            Text(
+                text = copy.shareEmptyHint,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
+        // Input card
+        OutlinedTextField(
+            value = inputText,
+            enabled = !isAnalyzing,
+            onValueChange = {
+                inputText = it
+                edited = true
+                result = null
+                statusNotice = null
+                voicePlayer.stop()
+            },
+            placeholder = {
+                Text(
+                    text = copy.scannerHint,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            },
+            textStyle = MaterialTheme.typography.bodyLarge,
+            minLines = 4,
+            maxLines = 8,
+            shape = RoundedCornerShape(18.dp),
+            modifier = Modifier.fillMaxWidth(),
+        )
+
+        // Primary analyze button
+        Button(
+            onClick = { scope.launch { runTextScan(inputText, channel) } },
+            enabled = !isAnalyzing && inputText.isNotBlank(),
+            shape = RoundedCornerShape(16.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = SignalColors.SafeEmerald,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 56.dp),
+        ) {
+            Icon(Icons.Rounded.Search, contentDescription = null, modifier = Modifier.size(22.dp))
+            Spacer(Modifier.width(10.dp))
+            Text(copy.checkNowButton, style = MaterialTheme.typography.titleMedium)
+        }
+
+        // Secondary pickers (Image QR/OCR + Call Audio ASR)
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            OutlinedButton(
+                onClick = { imagePicker.launch("image/*") },
+                enabled = !isAnalyzing,
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 52.dp),
+            ) {
+                Icon(Icons.Rounded.QrCodeScanner, contentDescription = null, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(copy.pickImageButton, style = MaterialTheme.typography.labelLarge)
+            }
+            OutlinedButton(
+                onClick = {
+                    channel = "call"
+                    statusNotice = asrEngine.status
+                    if (asrEngine.isReady) audioPicker.launch("audio/*")
+                },
+                enabled = !isAnalyzing,
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 52.dp),
+            ) {
+                Icon(Icons.Rounded.AudioFile, contentDescription = null, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(copy.pickAudioButton, style = MaterialTheme.typography.labelLarge)
+            }
+        }
+
+        // Analyzing Amber banner
+        if (isAnalyzing) {
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = if (options.dark) SignalColors.AnalyzingContainerDark else SignalColors.AnalyzingContainerLight,
+                border = BorderStroke(2.dp, SignalColors.AnalyzingAmber),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    modifier = Modifier.padding(16.dp),
+                ) {
+                    CircularProgressIndicator(
+                        color = SignalColors.AnalyzingAmber,
+                        modifier = Modifier.size(28.dp),
+                        strokeWidth = 3.dp,
+                    )
+                    Column {
+                        Text(
+                            text = copy.analyzingTitle,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = if (options.dark) SignalColors.AnalyzingTextDark else SignalColors.AnalyzingTextLight,
+                        )
+                        Text(
+                            text = copy.analyzingSubtitle,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (options.dark) SignalColors.AnalyzingTextDark else SignalColors.AnalyzingTextLight,
+                        )
+                    }
+                }
+            }
+        }
+
+        // Honest ASR / OCR status notice
+        statusNotice?.let { notice ->
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.Top,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.padding(14.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Info,
+                        contentDescription = null,
+                        tint = SignalColors.AnalyzingAmber,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Text(
+                        text = notice,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
+        }
+
+        // Result card
+        result?.let { scan ->
+            ExplainableResultCard(
+                scan = scan,
+                lang = options.lang,
+                copy = copy,
+                darkMode = options.dark,
+                playback = playback,
+                onToggleAudio = { voicePlayer.toggle(scan.type, options.lang) },
+                onCall1930 = { dialCyberHelpline(context) },
+            )
+        }
+
+        Spacer(Modifier.height(12.dp))
+    }
+}

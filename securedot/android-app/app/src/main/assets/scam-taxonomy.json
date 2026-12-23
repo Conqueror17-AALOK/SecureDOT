@@ -1,0 +1,61 @@
+{
+  "scam_types": [
+    {
+      "scam_type": "fake_kyc",
+      "voice_clip_key": "fake_kyc",
+      "safe_actions": [
+        "Do not open the KYC link.",
+        "Check the request in your bank’s app."
+      ]
+    },
+    {
+      "scam_type": "digital_arrest",
+      "voice_clip_key": "digital_arrest",
+      "safe_actions": [
+        "End the call.",
+        "Do not transfer money.",
+        "Contact local police independently."
+      ]
+    },
+    {
+      "scam_type": "qr_pay_trap",
+      "voice_clip_key": "qr_pay_trap",
+      "safe_actions": [
+        "Cancel the payment request.",
+        "Do not enter a UPI PIN to receive money."
+      ]
+    },
+    {
+      "scam_type": "phishing_url",
+      "voice_clip_key": "phishing_url",
+      "safe_actions": [
+        "Leave the link unopened.",
+        "Open the official app directly."
+      ]
+    },
+    {
+      "scam_type": "investment_task",
+      "voice_clip_key": "investment_task",
+      "safe_actions": [
+        "Stop sending money.",
+        "Save the messages and payment receipts."
+      ]
+    },
+    {
+      "scam_type": "fake_customer_care",
+      "voice_clip_key": "fake_customer_care",
+      "safe_actions": [
+        "End the call.",
+        "Use the support number in the official app.",
+        "Keep your OTP private."
+      ]
+    },
+    {
+      "scam_type": "legitimate",
+      "voice_clip_key": "legitimate",
+      "safe_actions": [
+        "Check the recipient and amount before paying."
+      ]
+    }
+  ]
+}

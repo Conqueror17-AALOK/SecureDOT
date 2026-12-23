@@ -1,0 +1,95 @@
+package com.metawiz.securedot
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import com.metawiz.securedot.ui.screens.HomeScreen
+import com.metawiz.securedot.ui.screens.PrivacyGuaranteesScreen
+import com.metawiz.securedot.ui.screens.ScanScreen
+import com.metawiz.securedot.ui.screens.SettingsScreen
+import com.metawiz.securedot.ui.strings.LocalizedStrings
+import com.metawiz.securedot.ui.theme.SecureDotTheme
+import kotlinx.coroutines.launch
+
+private enum class Route { HOME, SCAN, SCAN_AUDIO, SETTINGS, PRIVACY }
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val app = application as SecureDotApp
+
+        setContent {
+            val loadedOptions by app.preferences.options.collectAsState(initial = null)
+            val options = loadedOptions ?: return@setContent
+            val modelState by app.gatekeeper.stateFlow.collectAsState()
+            val scope = rememberCoroutineScope()
+            var route by remember { mutableStateOf(Route.HOME) }
+            var privacyReturnRoute by remember { mutableStateOf(Route.HOME) }
+
+            BackHandler(enabled = route != Route.HOME) {
+                route = if (route == Route.PRIVACY) privacyReturnRoute else Route.HOME
+            }
+
+            SecureDotTheme(darkMode = options.dark) {
+                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
+                    when (route) {
+                        Route.HOME -> HomeScreen(
+                            options = options,
+                            modelState = modelState,
+                            asrReady = app.asrEngine.isReady,
+                            onToggleLive = { enabled -> scope.launch { app.preferences.protection(enabled) } },
+                            onOpenScan = { route = Route.SCAN },
+                            onOpenAudioScan = { route = Route.SCAN_AUDIO },
+                            onCycleLanguage = {
+                                scope.launch {
+                                    app.preferences.language(LocalizedStrings.nextLanguage(options.lang))
+                                }
+                            },
+                            onOpenSettings = { route = Route.SETTINGS },
+                            onOpenPrivacy = {
+                                privacyReturnRoute = Route.HOME
+                                route = Route.PRIVACY
+                            },
+                        )
+
+                        Route.SCAN, Route.SCAN_AUDIO -> ScanScreen(
+                            options = options,
+                            analyzer = app.analyzer,
+                            mlKit = app.mlKit,
+                            asrEngine = app.asrEngine,
+                            preferences = app.preferences,
+                            voicePlayer = app.voicePlayer,
+                            autoLaunchAudioPicker = route == Route.SCAN_AUDIO,
+                            isShareMode = false,
+                            onBack = { route = Route.HOME },
+                        )
+
+                        Route.SETTINGS -> SettingsScreen(
+                            options = options,
+                            analyzer = app.analyzer,
+                            preferences = app.preferences,
+                            modelState = modelState,
+                            asrStatus = app.asrEngine.status,
+                            onBack = { route = Route.HOME },
+                            onOpenPrivacy = {
+                                privacyReturnRoute = Route.SETTINGS
+                                route = Route.PRIVACY
+                            },
+                        )
+
+                        Route.PRIVACY -> PrivacyGuaranteesScreen(
+                            options = options,
+                            onBack = { route = privacyReturnRoute },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
