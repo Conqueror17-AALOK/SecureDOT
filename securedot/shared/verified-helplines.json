@@ -1,0 +1,40 @@
+{
+  "country": "IN",
+  "checked_on": "2026-12-23",
+  "usage": "Use only verified entries for outbound contact. Caller ID alone cannot verify a caller.",
+  "national": [
+    {
+      "name": "National Cybercrime Helpline",
+      "purpose": "Report financial cyber fraud immediately",
+      "shortcode": "1930",
+      "status": "verified",
+      "source": "https://cybercrime.gov.in/Webform/crmcondi.aspx"
+    }
+  ],
+  "banks": [
+    {
+      "name": "State Bank of India",
+      "purpose": "Customer care",
+      "toll_free": ["18001234"],
+      "shortcodes": [],
+      "status": "verified",
+      "source": "https://sbi.bank.in/en/web/customer-care/contact-us"
+    },
+    {
+      "name": "HDFC Bank",
+      "purpose": "Customer care",
+      "toll_free": ["18001600", "18002600"],
+      "shortcodes": [],
+      "status": "verified",
+      "source": "https://www.hdfc.bank.in/contact-us/customer-care"
+    }
+  ],
+  "bank_shortcode_template": {
+    "name": null,
+    "shortcode": null,
+    "purpose": null,
+    "source": null,
+    "status": "placeholder_manual_verification_required",
+    "enabled": false
+  }
+}

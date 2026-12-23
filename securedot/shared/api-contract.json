@@ -1,0 +1,322 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "POST /v1/analyze",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/request"
+    },
+    {
+      "$ref": "#/$defs/response"
+    }
+  ],
+  "$defs": {
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "request_id",
+        "channel",
+        "preferred_language",
+        "scrubbed_text",
+        "urls",
+        "upi_payload",
+        "helpline_flags",
+        "local_risk_score"
+      ],
+      "properties": {
+        "request_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]{1,128}$"
+        },
+        "channel": {
+          "type": "string",
+          "enum": [
+            "sms",
+            "whatsapp",
+            "call",
+            "qr",
+            "url",
+            "text"
+          ]
+        },
+        "preferred_language": {
+          "type": "string",
+          "enum": [
+            "mr",
+            "hi",
+            "en"
+          ]
+        },
+        "scrubbed_text": {
+          "type": "string",
+          "maxLength": 16384
+        },
+        "urls": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://[^\\s/?#]+[^\\s]*$",
+            "maxLength": 4096
+          },
+          "maxItems": 32,
+          "uniqueItems": true
+        },
+        "upi_payload": {
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^upi://pay\\?\\S+$",
+              "maxLength": 4096
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "helpline_flags": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "\\S"
+          },
+          "maxItems": 32,
+          "uniqueItems": true
+        },
+        "local_risk_score": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        }
+      }
+    },
+    "response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "is_scam",
+        "risk_score",
+        "severity",
+        "scam_type",
+        "social_engineering_tactics",
+        "red_flags",
+        "explanations",
+        "safe_actions",
+        "voice_clip_key",
+        "source",
+        "latency_ms"
+      ],
+      "properties": {
+        "is_scam": {
+          "type": "boolean"
+        },
+        "risk_score": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "severity": {
+          "type": "string",
+          "enum": [
+            "low",
+            "medium",
+            "high"
+          ]
+        },
+        "scam_type": {
+          "type": "string",
+          "enum": [
+            "fake_kyc",
+            "digital_arrest",
+            "qr_pay_trap",
+            "phishing_url",
+            "investment_task",
+            "fake_customer_care",
+            "legitimate"
+          ]
+        },
+        "social_engineering_tactics": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "\\S"
+          },
+          "maxItems": 32,
+          "uniqueItems": true
+        },
+        "red_flags": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512,
+            "pattern": "\\S"
+          },
+          "maxItems": 32,
+          "uniqueItems": true
+        },
+        "explanations": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "mr",
+            "hi",
+            "en"
+          ],
+          "properties": {
+            "mr": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024,
+              "pattern": "\\S"
+            },
+            "hi": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024,
+              "pattern": "\\S"
+            },
+            "en": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024,
+              "pattern": "\\S"
+            }
+          }
+        },
+        "safe_actions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512,
+            "pattern": "\\S"
+          },
+          "maxItems": 32,
+          "uniqueItems": true,
+          "minItems": 1
+        },
+        "voice_clip_key": {
+          "type": "string",
+          "enum": [
+            "fake_kyc",
+            "digital_arrest",
+            "qr_pay_trap",
+            "phishing_url",
+            "investment_task",
+            "fake_customer_care",
+            "legitimate"
+          ]
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "local",
+            "server",
+            "hybrid"
+          ]
+        },
+        "latency_ms": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "oneOf": [
+        {
+          "properties": {
+            "scam_type": {
+              "const": "fake_kyc"
+            },
+            "voice_clip_key": {
+              "const": "fake_kyc"
+            },
+            "is_scam": {
+              "const": true
+            }
+          }
+        },
+        {
+          "properties": {
+            "scam_type": {
+              "const": "digital_arrest"
+            },
+            "voice_clip_key": {
+              "const": "digital_arrest"
+            },
+            "is_scam": {
+              "const": true
+            }
+          }
+        },
+        {
+          "properties": {
+            "scam_type": {
+              "const": "qr_pay_trap"
+            },
+            "voice_clip_key": {
+              "const": "qr_pay_trap"
+            },
+            "is_scam": {
+              "const": true
+            }
+          }
+        },
+        {
+          "properties": {
+            "scam_type": {
+              "const": "phishing_url"
+            },
+            "voice_clip_key": {
+              "const": "phishing_url"
+            },
+            "is_scam": {
+              "const": true
+            }
+          }
+        },
+        {
+          "properties": {
+            "scam_type": {
+              "const": "investment_task"
+            },
+            "voice_clip_key": {
+              "const": "investment_task"
+            },
+            "is_scam": {
+              "const": true
+            }
+          }
+        },
+        {
+          "properties": {
+            "scam_type": {
+              "const": "fake_customer_care"
+            },
+            "voice_clip_key": {
+              "const": "fake_customer_care"
+            },
+            "is_scam": {
+              "const": true
+            }
+          }
+        },
+        {
+          "properties": {
+            "scam_type": {
+              "const": "legitimate"
+            },
+            "voice_clip_key": {
+              "const": "legitimate"
+            },
+            "is_scam": {
+              "const": false
+            }
+          }
+        }
+      ]
+    }
+  }
+}

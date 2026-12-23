@@ -1,0 +1,22 @@
+{
+  "matching": "Compare lowercased, IDNA-normalized hostnames exactly after stripping a trailing dot. Check each redirect separately. All lists are signals only. Never bypass analysis.",
+  "banks": [
+    "sbi.bank.in", "www.sbi.bank.in",
+    "hdfc.bank.in", "www.hdfc.bank.in",
+    "icici.bank.in", "www.icici.bank.in",
+    "axis.bank.in", "www.axis.bank.in"
+  ],
+  "institutions": {
+    "NPCI": ["npci.org.in", "www.npci.org.in"],
+    "RBI": ["rbi.org.in", "www.rbi.org.in"],
+    "UIDAI": ["uidai.gov.in", "www.uidai.gov.in", "myaadhaar.uidai.gov.in"],
+    "Income Tax": ["incometax.gov.in", "www.incometax.gov.in", "eportal.incometax.gov.in"]
+  },
+  "everyday": [
+    "google.com", "www.google.com",
+    "youtube.com", "www.youtube.com",
+    "wikipedia.org", "www.wikipedia.org", "en.wikipedia.org", "hi.wikipedia.org", "mr.wikipedia.org"
+  ],
+  "suspicious_tlds": ["xyz", "top", "click", "buzz", "zip"],
+  "url_shorteners": ["bit.ly", "tinyurl.com", "t.co", "is.gd", "ow.ly", "rebrand.ly", "cutt.ly", "youtu.be"]
+}
