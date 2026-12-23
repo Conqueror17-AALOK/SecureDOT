@@ -5,6 +5,8 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -37,6 +39,10 @@ class ShareScanActivity : ComponentActivity() {
             val options = loadedOptions ?: return@setContent
             val payload by payloadState
 
+            LaunchedEffect(options.dark) {
+                val bars = if (options.dark) SystemBarStyle.dark(0) else SystemBarStyle.light(0, 0)
+                enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
+            }
             SecureDotTheme(darkMode = options.dark) {
                 key(payload) {
                     Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {

@@ -2,7 +2,11 @@ package com.metawiz.securedot.service
 
 import android.accessibilityservice.AccessibilityService
 import android.app.KeyguardManager
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import androidx.core.content.ContextCompat
 import android.content.res.Configuration
 import android.graphics.Rect
 import android.os.PowerManager
@@ -13,15 +17,42 @@ import com.metawiz.securedot.data.Options
 import com.metawiz.securedot.data.Protection
 import com.metawiz.securedot.security.UrlRiskAnalyzer
 import kotlinx.coroutines.*
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 
 class SecureDotAccessibilityService : AccessibilityService() {
     private val app get() = application as SecureDotApp
     private val scanner by lazy { LiveScanner(app) }
     private val overlay by lazy { OverlayController(this, app.voicePlayer) }
     private var scope: CoroutineScope? = null
+    // Only screen mode can populate current or request a screen snapshot.
     private var current: Options? = null
+    private var live: Options? = null
+    private var receiverRegistered = false
+    private val displayReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action == Intent.ACTION_SCREEN_OFF || !unlocked()) {
+                clearWindow()
+                overlay.hide()
+            } else {
+                refreshMascot()
+                if (current != null) schedule()
+            }
+        }
+    }
+
+    private fun unlocked() =
+        getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == false &&
+            getSystemService(PowerManager::class.java)?.isInteractive == true
+
+    private fun refreshMascot() {
+        val options = live
+        val state = floatingState(options, unlocked(), app.notificationSignal.state.value, app.manualSignal.value)
+        if (state != null && options != null) {
+            overlay.show(options.lang, options.dark, options.mode, state)
+        } else if (foreground == null || !unlocked()) {
+            overlay.hide()
+        }
+    }
     private var debounce: Job? = null
     private var work: Job? = null
     private var foreground: Pair<String, Int>? = null
@@ -31,17 +62,28 @@ class SecureDotAccessibilityService : AccessibilityService() {
         stopMonitoring()
         val jobs = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         scope = jobs
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_USER_PRESENT)
+        }
+        ContextCompat.registerReceiver(this, displayReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        receiverRegistered = true
         jobs.launch {
-            app.preferences.options.map {
-                it.takeIf { o -> o.live && o.mode == Protection.SCREEN }
-            }.distinctUntilChanged().collect {
-                clearWindow()
-                current = it
-                if (it != null) schedule()
+            combine(app.preferences.options, app.notificationSignal.state, app.manualSignal) {
+                options, _, _ -> options.takeIf { it.live && it.mode != Protection.OFF }
+            }.collect { options ->
+                if (live != options) {
+                    live = options
+                    current = options?.takeIf { it.mode == Protection.SCREEN }
+                    clearWindow()
+                    if (current != null) schedule()
+                }
+                refreshMascot()
             }
         }
         // With a package filter Android does not send events for the app we switch to.
-        // Check foreground identity only while showing or preparing an overlay.
+        // Check identity only during a scan session, never for the idle mascot.
         jobs.launch {
             while (isActive) {
                 delay(180)
@@ -52,8 +94,7 @@ class SecureDotAccessibilityService : AccessibilityService() {
     }
 
     private fun identity(): Pair<String, Int>? = runCatching {
-        if (current == null || getSystemService(KeyguardManager::class.java)?.isKeyguardLocked != false ||
-            getSystemService(PowerManager::class.java)?.isInteractive != true) return null
+        if (current == null || !unlocked()) return null
         val root = rootInActiveWindow ?: return null
         try {
             val pkg = root.packageName?.toString() ?: return null
@@ -73,7 +114,7 @@ class SecureDotAccessibilityService : AccessibilityService() {
         val previous = foreground
         if (previous != null && (previous.first != pkg || previous.second != event.windowId)) clearWindow()
         if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
-            overlay.hide()
+            overlay.clearScreen()
         } else if (event.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED) overlay.hideCard()
         schedule()
     }
@@ -92,7 +133,8 @@ class SecureDotAccessibilityService : AccessibilityService() {
                 throw cancelled
             } catch (_: RuntimeException) { null }
             if (nodes == null || identity() != active) return@launch clearWindow()
-            overlay.show(options.lang, options.dark)
+            overlay.show(options.lang, options.dark, options.mode, app.manualSignal.value)
+            if (nodes.isNotEmpty()) overlay.startCheck()
             work = launch {
                 try {
                     scanner.scan(active.first, nodes, options) { warning, busy ->
@@ -163,10 +205,16 @@ class SecureDotAccessibilityService : AccessibilityService() {
         work?.cancel()
         foreground = null
         scanner.clear()
-        overlay.hide()
+        overlay.clearScreen()
+        if (live?.pinMascot != true || !unlocked()) overlay.hide()
     }
 
     private fun stopMonitoring() {
+        if (receiverRegistered) {
+            unregisterReceiver(displayReceiver)
+            receiverRegistered = false
+        }
+        live = null
         current = null
         scope?.cancel()
         scope = null
@@ -176,6 +224,8 @@ class SecureDotAccessibilityService : AccessibilityService() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         clearWindow()
+        overlay.hide()
+        refreshMascot()
         if (current != null) schedule()
     }
 

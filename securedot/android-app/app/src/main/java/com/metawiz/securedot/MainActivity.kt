@@ -2,6 +2,8 @@ package com.metawiz.securedot
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,7 +14,6 @@ import androidx.compose.ui.Modifier
 import com.metawiz.securedot.ui.screens.HomeScreen
 import com.metawiz.securedot.ui.screens.ProtectionScreen
 import com.metawiz.securedot.ui.screens.protectionReady
-import com.metawiz.securedot.data.Protection
 import com.metawiz.securedot.ui.screens.PrivacyGuaranteesScreen
 import com.metawiz.securedot.ui.screens.ScanScreen
 import com.metawiz.securedot.ui.screens.SettingsScreen
@@ -40,8 +41,13 @@ class MainActivity : ComponentActivity() {
                 route = if (route == Route.PRIVACY) privacyReturnRoute else Route.HOME
             }
 
+            LaunchedEffect(options.dark) {
+                val bars = if (options.dark) SystemBarStyle.dark(0) else SystemBarStyle.light(0, 0)
+                enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
+            }
             SecureDotTheme(darkMode = options.dark) {
-                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
+                val insets = if (route == Route.HOME) Modifier else Modifier.safeDrawingPadding()
+                Surface(modifier = Modifier.fillMaxSize().then(insets)) {
                     when (route) {
                         Route.PROTECTION -> ProtectionScreen(options, app.preferences) { route = Route.HOME }
                         Route.HOME -> HomeScreen(
@@ -49,6 +55,7 @@ class MainActivity : ComponentActivity() {
                             modelState = modelState,
                             asrReady = app.asrEngine.isReady,
                             ready = ready,
+                            notificationState = app.notificationSignal.state.collectAsState().value,
                             onManageProtection = { route = Route.PROTECTION },
                             onToggleLive = { enabled ->
                                 if (enabled && !ready) route = Route.PROTECTION

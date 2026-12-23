@@ -62,6 +62,7 @@ fun ProtectionScreen(options: Options, preferences: PreferencesStore, done: () -
     var notice by remember { mutableStateOf("") }
     val remote = options.base.isNotBlank() || options.config.isNotBlank()
     val ready = protectionReady(options.mode)
+    val overlayReady = protectionReady(Protection.SCREEN)
     fun settings(action: String) {
         try {
             context.startActivity(Intent(action))
@@ -103,6 +104,21 @@ fun ProtectionScreen(options: Options, preferences: PreferencesStore, done: () -
                 else -> "Notification checks enabled"
             }, fontWeight = FontWeight.Bold)
         }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Floating SecureDOT", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+            Switch(checked = options.pinMascot, onCheckedChange = {
+                scope.launch { preferences.pinMascot(it) }
+            })
+        }
+        Text("Keep the animated mascot on your Home screen and over other apps while Live Protection is on. Drag it to either edge. Green means idle, amber means checking and red means danger.")
+        if (options.pinMascot && !overlayReady) {
+            Text("Enable SecureDot screen protection in Accessibility to display the mascot. In notification mode, screen text is never scanned.")
+            OutlinedButton(onClick = { settings(Settings.ACTION_ACCESSIBILITY_SETTINGS) }) {
+                Text("Open Accessibility settings", color = MaterialTheme.colorScheme.onSurface)
+            }
+        } else if (options.pinMascot) {
+            Text("The separate Android accessibility shortcut can be turned off if you see two icons.")
+        }
         Text("What stays private", style = MaterialTheme.typography.titleLarge)
         Text("Automatic checks keep text and positions in temporary memory. No screenshots, saved chats or automated taps. Banks, payment apps, PIN and password fields, password managers and galleries are excluded. SecureDot skips locked screens.")
         Text("Optional live server checks send only fixed risk labels, channel, language, a random request ID and score. No original text, phone numbers, URLs, OTPs or UPI IDs are included. Your server can see your IP address.")
@@ -112,7 +128,7 @@ fun ProtectionScreen(options: Options, preferences: PreferencesStore, done: () -
             Text("Allow automatic checks to send these signals to my configured server.")
         }
         Text("Screen checks", style = MaterialTheme.typography.titleLarge)
-        Text("Accessibility reads visible messages in WhatsApp, WhatsApp Business, Google Messages and Telegram, plus the Chrome address bar and page text. SecureDot shows a floating status dot and warnings beside risky text. No separate draw-over-apps permission is needed.")
+        Text("Accessibility reads visible messages in WhatsApp, WhatsApp Business, Google Messages and Telegram, plus the Chrome address bar and page text. SecureDOT shows warnings beside risky text in these apps.")
         Button(onClick = { consent(Protection.SCREEN) }, modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp)) {
             Text("I agree · Open Accessibility settings")
         }

@@ -8,6 +8,9 @@ import com.metawiz.securedot.ml.MlKitExtractor
 import com.metawiz.securedot.ml.OfflineAsrEngine
 import com.metawiz.securedot.ml.TFLiteGatekeeper
 import com.metawiz.securedot.ml.VoskAsrEngine
+import com.metawiz.securedot.service.NotificationSignal
+import com.metawiz.securedot.ui.components.DotState
+import kotlinx.coroutines.flow.MutableStateFlow
 import com.metawiz.securedot.security.Rules
 import com.metawiz.securedot.security.SecurityEngine
 import kotlinx.coroutines.CoroutineScope
@@ -17,6 +20,9 @@ import kotlinx.coroutines.launch
 
 class SecureDotApp : Application() {
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    val notificationSignal = NotificationSignal()
+    val manualSignal = MutableStateFlow(DotState.IDLE)
 
     lateinit var rules: Rules
         private set

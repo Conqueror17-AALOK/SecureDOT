@@ -1,8 +1,6 @@
 package com.metawiz.securedot.service
 
 import android.accessibilityservice.AccessibilityService
-import android.animation.ObjectAnimator
-import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.graphics.Color
 import android.graphics.PixelFormat
@@ -14,6 +12,9 @@ import android.view.*
 import android.view.WindowManager.LayoutParams
 import android.widget.*
 import com.metawiz.securedot.audio.HumanVoiceAlertPlayer
+import com.metawiz.securedot.data.Protection
+import com.metawiz.securedot.ui.components.DotState
+import com.metawiz.securedot.ui.components.SecureDotView
 import com.metawiz.securedot.ui.components.dialCyberHelpline
 import com.metawiz.securedot.ui.strings.LocalizedStrings
 import kotlin.math.abs
@@ -22,23 +23,36 @@ import kotlin.math.roundToInt
 /** Only small, non-focusable accessibility windows. No touch interception outside each view. */
 class OverlayController(private val service: AccessibilityService, private val voice: HumanVoiceAlertPlayer) {
     private val wm = requireNotNull(service.getSystemService(WindowManager::class.java))
-    private val green = Color.rgb(16,185,129)
-    private val amber = Color.rgb(245,158,11)
-    private val red = Color.rgb(211,47,47)
     private var lang = "en"
     private var dark = false
     private val ink get() = if (dark) Color.WHITE else Color.rgb(20,20,23)
     private val paper get() = if (dark) Color.rgb(30,31,36) else Color.rgb(250,249,246)
-    private var orb: TextView? = null
+    private var orb: SecureDotView? = null
     private var panel: View? = null
-    private var pulse: ObjectAnimator? = null
     private var current: Warning<Rect>? = null
     private var busy = false
     private var expanded = false
     private var dismissed: String? = null
     private var until = 0L
-    private var right = true
-    private var dock = 0.42f
+    private val position = service.getSharedPreferences("dot_position", 0)
+    private var right = position.getBoolean("right", true)
+    private var dock = position.getFloat("height", .42f).coerceIn(0f, 1f)
+    private var ambient = DotState.IDLE
+    private var mode = Protection.OFF
+    private val state get() = when {
+        current != null || ambient == DotState.DANGER -> DotState.DANGER
+        busy -> DotState.ANALYZING
+        else -> ambient
+    }
+
+    private fun dockBackground() = GradientDrawable().apply {
+        val r = dp(32).toFloat()
+        val l = if (right) r else 0f
+        val end = if (right) 0f else r
+        cornerRadii = floatArrayOf(l, l, end, end, end, end, l, l)
+        setColor(if (dark) 0xDE172520.toInt() else 0xE8FFFFFF.toInt())
+        setStroke(dp(1), (this@OverlayController.state.tint and 0x00FFFFFF) or 0x66000000)
+    }
     private fun dp(n: Int) = (n * service.resources.displayMetrics.density).roundToInt()
     private fun words(en: String, hi: String, mr: String) = when (lang) { "hi" -> hi; "mr" -> mr; else -> en }
 
@@ -82,21 +96,31 @@ class OverlayController(private val service: AccessibilityService, private val v
     } catch (_: RuntimeException) { false }
 
     @SuppressLint("ClickableViewAccessibility")
-    fun show(language: String, night: Boolean) {
+    fun show(language: String, night: Boolean, protection: Protection, signal: DotState) {
+        val changed = lang != language || dark != night || mode != protection || signal != ambient
         lang = language
         dark = night
-        if (orb != null) return
-        val size = dp(48)
+        mode = protection
+        ambient = signal
+        if (orb != null) {
+            if (changed) {
+                paint()
+                if (expanded) drawPanel()
+            }
+            return
+        }
+        val size = dp(62)
         val area = viewport()
         if (area.width() < size || area.height() < size) return
-        val layout = params(size, size)
+        val layout = params(size, size).apply {
+            // The mascot contains only a color. The separate details panel stays secure.
+            flags = flags and LayoutParams.FLAG_SECURE.inv()
+            title = "SecureDOT floating mascot"
+        }
         layout.x = if (right) area.right - size else area.left
         layout.y = area.top + ((area.height() - size) * dock).roundToInt()
-        val dot = TextView(service).apply {
-            gravity = Gravity.CENTER
-            textSize = 20f
-            elevation = dp(5).toFloat()
-            setPadding(dp(4), dp(4), dp(4), dp(4))
+        val dot = SecureDotView(service).apply {
+            elevation = dp(4).toFloat()
             setOnClickListener {
                 expanded = !expanded
                 if (expanded) dismissed = null
@@ -132,6 +156,8 @@ class OverlayController(private val service: AccessibilityService, private val v
                     if (moving) {
                         right = layout.x + size/2 >= area.centerX()
                         dock = (layout.y - area.top).toFloat() / (area.height() - size).coerceAtLeast(1)
+                        position.edit().putBoolean("right", right).putFloat("height", dock).apply()
+                        view.background = dockBackground()
                         layout.x = if (right) area.right - size else area.left
                         runCatching { wm.updateViewLayout(view, layout) }
                         drawPanel()
@@ -146,25 +172,34 @@ class OverlayController(private val service: AccessibilityService, private val v
         }
     }
 
+    private fun statusText(): String {
+        val copy = LocalizedStrings.forLang(lang)
+        return when (state) {
+            DotState.IDLE -> words("Idle", "तैयार", "सज्ज")
+            DotState.ANALYZING -> copy.analyzingTitle
+            DotState.DANGER -> copy.threatTitle
+            DotState.CAUTION -> copy.cautionTitle
+        }
+    }
+
     private fun paint() {
         val dot = orb ?: return
-        val color = when { current != null -> red; busy -> amber; else -> green }
-        val copy = LocalizedStrings.forLang(lang)
-        dot.contentDescription = "SecureDot · " + when {
-            current != null -> copy.threatTitle
-            busy -> copy.analyzingTitle
-            else -> copy.liveOn
-        }
-        dot.background = shape(color, paper)
-        dot.text = when { current != null -> "!"; busy -> "…"; else -> "✓" }
-        dot.setTextColor(if (current != null) Color.WHITE else Color.BLACK)
-        pulse?.cancel()
-        dot.alpha = 1f
-        if (busy) pulse = ObjectAnimator.ofFloat(dot, View.ALPHA, 1f, .5f, 1f).apply {
-            duration = 850
-            repeatCount = ValueAnimator.INFINITE
-            start()
-        }
+        dot.contentDescription = "SecureDOT · " + statusText()
+        dot.background = dockBackground()
+        dot.state = state
+    }
+
+    fun startCheck() {
+        if (current == null && !busy) render(null, true)
+    }
+
+    fun clearScreen() {
+        if (current != null) voice.stop()
+        current = null
+        busy = false
+        dismissed = null
+        hideCard()
+        paint()
     }
 
     fun render(warning: Warning<Rect>?, analyzing: Boolean) {
@@ -189,7 +224,7 @@ class OverlayController(private val service: AccessibilityService, private val v
         if (area.width() < dp(120) || area.height() < dp(64)) return
         val width = minOf(dp(if (expanded) 330 else 236), area.width() - dp(16))
         val copy = LocalizedStrings.forLang(lang)
-        val color = when { warning != null -> red; busy -> amber; else -> green }
+        val color = state.tint
         val column = LinearLayout(service).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(14), dp(8), dp(14), dp(8))
@@ -209,8 +244,12 @@ class OverlayController(private val service: AccessibilityService, private val v
             })
         }
         if (warning == null) {
-            line("SecureDot · " + if (busy) copy.analyzingTitle else copy.liveOn, true)
-            line(words("Checking this app on your phone.", "इस ऐप की जाँच फोन पर हो रही है।", "या अ‍ॅपची तपासणी फोनवर सुरू आहे."))
+            line("SecureDOT · " + statusText(), true)
+            if (state == DotState.IDLE) {
+                line(if (mode == Protection.NOTIFICATIONS)
+                    words("Watching for new message notifications.", "नई संदेश सूचनाओं का इंतज़ार है।", "नवीन संदेश सूचनांची प्रतीक्षा आहे.")
+                else words("Screen checks run only in supported apps.", "सिर्फ़ समर्थित ऐप की जाँच होती है।", "केवळ समर्थित अ‍ॅपमध्ये तपासणी होते."))
+            }
         } else {
             val hit = warning.hit
             line("⚠ " + LocalizedStrings.scamLabel(hit.type, lang) + " · " + hit.score + "%", true) {
@@ -221,8 +260,7 @@ class OverlayController(private val service: AccessibilityService, private val v
                 line(copy.threatTitle, true)
                 hit.flags.take(3).forEach { line("• " + LocalizedStrings.flagLabel(it, lang)) }
                 line(copy.listenButton, true) {
-                    voice.toggle(hit.type, lang)
-                    voice.state.value.message.takeIf { it.isNotBlank() }?.let {
+                    voice.toggle(hit.type, lang) {
                         Toast.makeText(service, it, Toast.LENGTH_SHORT).show()
                     }
                 }
@@ -234,7 +272,7 @@ class OverlayController(private val service: AccessibilityService, private val v
             until = SystemClock.elapsedRealtime() + 30_000
             if (warning != null) voice.stop()
             hideCard()
-            render(null, false)
+            if (warning != null) render(null, false)
         }
         val view = ScrollView(service).apply {
             background = shape(paper, color)
@@ -246,7 +284,7 @@ class OverlayController(private val service: AccessibilityService, private val v
         val anchor = warning?.position ?: Rect().also { r ->
             val loc = IntArray(2)
             orb?.getLocationOnScreen(loc)
-            r.set(loc[0], loc[1], loc[0]+dp(48), loc[1]+dp(48))
+            r.set(loc[0], loc[1], loc[0] + (orb?.width ?: 0), loc[1] + (orb?.height ?: 0))
         }
         layout.x = anchor.left.coerceIn(area.left + dp(4), area.right - width - dp(4))
         layout.y = area.top + anchorY(anchor.top-area.top, anchor.bottom-area.top,
@@ -262,13 +300,12 @@ class OverlayController(private val service: AccessibilityService, private val v
 
     fun hide() {
         if (current != null) voice.stop()
-        pulse?.cancel()
-        pulse = null
         hideCard()
         remove(orb)
         orb = null
         current = null
         busy = false
         dismissed = null
+        ambient = DotState.IDLE
     }
 }

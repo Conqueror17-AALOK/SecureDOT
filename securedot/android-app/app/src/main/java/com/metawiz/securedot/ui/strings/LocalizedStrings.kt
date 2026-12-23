@@ -1,6 +1,9 @@
 package com.metawiz.securedot.ui.strings
 
 data class UiCopy(
+    val quickActions: String,
+    val dotGuide: String,
+    val notificationWarning: String,
     val appTagline: String,
     val protectedTitle: String,
     val protectedSubtitle: String,
@@ -166,11 +169,14 @@ object LocalizedStrings {
     }
 
     private val english = UiCopy(
+        quickActions = "Quick actions",
+        dotGuide = "SecureDOT colors",
+        notificationWarning = "Check your recent notifications.",
         appTagline = "On-device Scam Guard",
-        protectedTitle = "All Good — Protected",
+        protectedTitle = "You’re protected",
         protectedSubtitle = "Checking visible text in supported apps.",
-        pausedTitle = "Protection Paused",
-        pausedSubtitle = "Manual checks and share-sheet scans still work offline anytime.",
+        pausedTitle = "Protection paused",
+        pausedSubtitle = "You can still scan messages and links.",
         liveProtection = "Live Protection",
         liveOn = "Active",
         liveOff = "Paused",
@@ -179,9 +185,9 @@ object LocalizedStrings {
         checkCallAudio = "Check Call Audio",
         checkCallAudioSub = "Offline ASR / text",
         languageTile = "Language",
-        privacyPill = "DPDP-Ready · Zero Raw Chats Stored",
+        privacyPill = "No raw chats stored",
         phaseNote = "Manage screen or notification access in Live Protection. Manual scans always work.",
-        alertsSummaryTitle = "Anonymized Device Summary",
+        alertsSummaryTitle = "Device activity",
         scansLabel = "Checked",
         threatsLabel = "Flagged",
         noThreatsYet = "No suspicious items flagged yet.",
@@ -191,7 +197,7 @@ object LocalizedStrings {
         checkNowButton = "Check Safety",
         pickImageButton = "Scan Photo / QR",
         pickAudioButton = "Pick Call Audio",
-        analyzingTitle = "Analyzing Carefully...",
+        analyzingTitle = "Analyzing…",
         analyzingSubtitle = "Scrubbing OTPs & numbers locally before scoring.",
         threatTitle = "Caution — Likely Scam",
         safeTitle = "Looks Safe",
@@ -226,8 +232,11 @@ object LocalizedStrings {
     )
 
     private val marathi = UiCopy(
+        quickActions = "झटपट कृती",
+        dotGuide = "SecureDOT चे रंग",
+        notificationWarning = "अलीकडील सूचना तपासा.",
         appTagline = "ऑन-डिव्हाइस फसवणूक रक्षक",
-        protectedTitle = "सर्व ठीक — सुरक्षित",
+        protectedTitle = "तुम्ही सुरक्षित आहात",
         protectedSubtitle = "निवडलेल्या अ‍ॅपमधील दिसणारा मजकूर तपासला जातो.",
         pausedTitle = "संरक्षण तात्पुरते थांबवले",
         pausedSubtitle = "मॅन्युअल तपासणी आणि शेअर-शीट स्कॅन कधीही ऑफलाइन सुरू राहतात.",
@@ -239,7 +248,7 @@ object LocalizedStrings {
         checkCallAudio = "कॉल ऑडिओ तपासा",
         checkCallAudioSub = "ऑफलाइन ASR / मजकूर",
         languageTile = "भाषा",
-        privacyPill = "DPDP-सज्ज · कोणतेही मूळ चॅट साठवले जात नाही",
+        privacyPill = "मूळ चॅट साठवले जात नाहीत",
         phaseNote = "स्क्रीन किंवा सूचना तपासण्यासाठी लाइव्ह संरक्षण निवडा.",
         alertsSummaryTitle = "अनामित सुरक्षा सारांश",
         scansLabel = "तपासलेले",
@@ -286,8 +295,11 @@ object LocalizedStrings {
     )
 
     private val hindi = UiCopy(
+        quickActions = "त्वरित विकल्प",
+        dotGuide = "SecureDOT के रंग",
+        notificationWarning = "हाल की सूचनाएँ देखें।",
         appTagline = "ऑन-डिवाइस स्कैम सुरक्षा",
-        protectedTitle = "सब ठीक — सुरक्षित",
+        protectedTitle = "आप सुरक्षित हैं",
         protectedSubtitle = "चुने हुए ऐप में दिखने वाले संदेशों की जाँच चालू है।",
         pausedTitle = "सुरक्षा अस्थायी रूप से रुकी",
         pausedSubtitle = "मैन्युअल और शेयर-शीट जांच कभी भी ऑफलाइन चलती रहेगी।",
@@ -299,7 +311,7 @@ object LocalizedStrings {
         checkCallAudio = "कॉल ऑडियो जांचें",
         checkCallAudioSub = "ऑफलाइन ASR / टेक्स्ट",
         languageTile = "भाषा",
-        privacyPill = "DPDP-तैयार · कोई कच्ची चैट सेव नहीं",
+        privacyPill = "मूल चैट सेव नहीं होती",
         phaseNote = "स्क्रीन या सूचनाओं की जाँच के लिए लाइव सुरक्षा चुनें।",
         alertsSummaryTitle = "अनाम सुरक्षा सारांश",
         scansLabel = "जांचे गए",

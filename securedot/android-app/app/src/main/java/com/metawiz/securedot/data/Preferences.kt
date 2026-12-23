@@ -29,6 +29,7 @@ data class Options(
     val lang: String = "en",
     val dark: Boolean = false,
     val live: Boolean = true,
+    val pinMascot: Boolean = true,
     val count: Int = 0,
     val totalScans: Int = 0,
     val categoryCounts: Map<String, Int> = emptyMap(),
@@ -54,6 +55,7 @@ class PreferencesStore(context: Context) {
     private val mode = stringPreferencesKey("consented_protection_v1")
     private val liveServer = booleanPreferencesKey("live_signals_v1")
     private val live = booleanPreferencesKey("live")
+    private val pinMascot = booleanPreferencesKey("pin_mascot")
     private val count = intPreferencesKey("alerts")
     private val totalScans = intPreferencesKey("total_scans")
     private val categoryCounts = stringPreferencesKey("category_counts")
@@ -85,6 +87,7 @@ class PreferencesStore(context: Context) {
             lang = p[lang] ?: "mr",
             dark = p[dark] ?: false,
             live = p[live] ?: true,
+            pinMascot = p[pinMascot] ?: true,
             count = p[count] ?: 0,
             totalScans = p[totalScans] ?: 0,
             categoryCounts = cats,
@@ -122,6 +125,10 @@ class PreferencesStore(context: Context) {
 
     suspend fun protection(value: Boolean) {
         store.edit { it[live] = value }
+    }
+
+    suspend fun pinMascot(value: Boolean) {
+        store.edit { it[pinMascot] = value }
     }
 
     /** Records ONLY anonymized scan metrics — never raw messages, screenshots, URLs, phones, or OTPs. */

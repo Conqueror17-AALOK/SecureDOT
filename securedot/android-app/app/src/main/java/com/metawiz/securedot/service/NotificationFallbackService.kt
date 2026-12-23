@@ -22,6 +22,8 @@ class NotificationFallbackService : NotificationListenerService() {
     private val manager get() = requireNotNull(getSystemService(NotificationManager::class.java))
     private var scope: CoroutineScope? = null
     private var options: Options? = null
+    private var expiry: Job? = null
+    private val signal get() = app.notificationSignal
     private val jobs = mutableMapOf<String, Job>()
 
     override fun onListenerConnected() {
@@ -64,10 +66,12 @@ class NotificationFallbackService : NotificationListenerService() {
         val batch = mutableListOf(Visible(text, Unit))
         jobs[key] = active.launch {
             try {
+                signal.busy(key, true)
                 delay(250)
                 if (getSystemService(KeyguardManager::class.java)?.isKeyguardLocked != false) return@launch
                 var shown = false
-                scanner.scan(pkg, batch, opts) { warning, _ ->
+                scanner.scan(pkg, batch, opts) { warning, busy ->
+                    if (opts == options) signal.busy(key, busy)
                     if (warning != null && !shown && opts == options) {
                         shown = true
                         postWarning(warning.hit, opts.lang)
@@ -79,6 +83,7 @@ class NotificationFallbackService : NotificationListenerService() {
             } catch (_: Exception) {
                 // A revoked permission or malformed notification must never be logged.
             } finally {
+                signal.busy(key, false)
                 batch.clear()
                 jobs.remove(key)
             }
@@ -98,9 +103,26 @@ class NotificationFallbackService : NotificationListenerService() {
             .setContentText(LocalizedStrings.scamLabel(hit.type, lang) + " · " + hit.score + "%")
             .setContentIntent(open).setAutoCancel(true).setTimeoutAfter(90_000)
             .setVisibility(Notification.VISIBILITY_SECRET).setLocalOnly(true).build())
+        signal.warning(true)
+        expiry?.cancel()
+        expiry = scope?.launch {
+            delay(90_000)
+            signal.warning(false)
+        }
+    }
+
+    override fun onNotificationRemoved(sbn: StatusBarNotification?, rankingMap: RankingMap?, reason: Int) {
+        // Opening the warning auto-cancels it. Keep the red state on the dashboard
+        // for the remaining alert lifetime instead of immediately showing green.
+        if (sbn?.packageName == packageName && sbn.id == ID && reason != REASON_CLICK) {
+            expiry?.cancel()
+            signal.warning(false)
+        }
     }
 
     private fun reset() {
+        expiry?.cancel()
+        signal.clear()
         jobs.values.toList().forEach { it.cancel() }
         jobs.clear()
         scanner.clear()

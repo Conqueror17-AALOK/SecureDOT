@@ -18,6 +18,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.metawiz.securedot.SecureDotApp
 import com.metawiz.securedot.audio.HumanVoiceAlertPlayer
 import com.metawiz.securedot.data.Analyzer
 import com.metawiz.securedot.data.Options
@@ -25,6 +27,8 @@ import com.metawiz.securedot.data.PreferencesStore
 import com.metawiz.securedot.data.Scan
 import com.metawiz.securedot.ml.MlKitExtractor
 import com.metawiz.securedot.ml.OfflineAsrEngine
+import com.metawiz.securedot.ui.components.DotState
+import com.metawiz.securedot.ui.components.SecureDot
 import com.metawiz.securedot.ui.components.ExplainableResultCard
 import com.metawiz.securedot.ui.components.dialCyberHelpline
 import com.metawiz.securedot.ui.strings.LocalizedStrings
@@ -64,6 +68,7 @@ fun ScanScreen(
 
     // Live Protection previews only what the user types into this scanner.
     // It never reads other apps, calls the server or increments history.
+    val previewPending = edited && options.live && inputText.isNotBlank() && result == null
     LaunchedEffect(inputText, edited, options.live) {
         if (edited && options.live && inputText.isNotBlank()) {
             delay(550)
@@ -152,18 +157,23 @@ fun ScanScreen(
         onDispose { voicePlayer.stop() }
     }
 
-    Column(
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 16.dp),
-    ) {
-        // Top bar
+    val signal = when {
+        isAnalyzing || previewPending -> DotState.ANALYZING
+        result?.threat == true -> DotState.DANGER
+        result?.uncertain == true -> DotState.CAUTION
+        else -> DotState.IDLE
+    }
+    val manualSignal = (context.applicationContext as SecureDotApp).manualSignal
+    LifecycleResumeEffect(signal) {
+        manualSignal.value = signal
+        onPauseOrDispose { manualSignal.value = DotState.IDLE }
+    }
+    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+        // Keep the mascot visible while scrolling a long warning or typing.
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
         ) {
             IconButton(
                 onClick = onBack,
@@ -181,168 +191,174 @@ fun ScanScreen(
                 color = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.weight(1f),
             )
+            SecureDot(signal, Modifier.size(68.dp))
         }
 
-        if (isShareMode && initialText.isBlank() && initialImageUri == null && initialAudioUri == null) {
-            Text(
-                text = copy.shareEmptyHint,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-
-        // Input card
-        OutlinedTextField(
-            value = inputText,
-            enabled = !isAnalyzing,
-            onValueChange = {
-                inputText = it
-                edited = true
-                result = null
-                statusNotice = null
-                voicePlayer.stop()
-            },
-            placeholder = {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
+        ) {
+            if (isShareMode && initialText.isBlank() && initialImageUri == null && initialAudioUri == null) {
                 Text(
-                    text = copy.scannerHint,
+                    text = copy.shareEmptyHint,
                     style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-            },
-            textStyle = MaterialTheme.typography.bodyLarge,
-            minLines = 4,
-            maxLines = 8,
-            shape = RoundedCornerShape(18.dp),
-            modifier = Modifier.fillMaxWidth(),
-        )
-
-        // Primary analyze button
-        Button(
-            onClick = { scope.launch { runTextScan(inputText, channel) } },
-            enabled = !isAnalyzing && inputText.isNotBlank(),
-            shape = RoundedCornerShape(16.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = SignalColors.SafeEmerald,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-            ),
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 56.dp),
-        ) {
-            Icon(Icons.Rounded.Search, contentDescription = null, modifier = Modifier.size(22.dp))
-            Spacer(Modifier.width(10.dp))
-            Text(copy.checkNowButton, style = MaterialTheme.typography.titleMedium)
-        }
-
-        // Secondary pickers (Image QR/OCR + Call Audio ASR)
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            OutlinedButton(
-                onClick = { imagePicker.launch("image/*") },
-                enabled = !isAnalyzing,
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = 52.dp),
-            ) {
-                Icon(Icons.Rounded.QrCodeScanner, contentDescription = null, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(copy.pickImageButton, style = MaterialTheme.typography.labelLarge)
             }
-            OutlinedButton(
-                onClick = {
-                    channel = "call"
-                    statusNotice = asrEngine.status
-                    if (asrEngine.isReady) audioPicker.launch("audio/*")
+
+            // Input card
+            OutlinedTextField(
+                value = inputText,
+                enabled = !isAnalyzing,
+                onValueChange = {
+                    inputText = it
+                    edited = true
+                    result = null
+                    statusNotice = null
+                    voicePlayer.stop()
                 },
-                enabled = !isAnalyzing,
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = 52.dp),
-            ) {
-                Icon(Icons.Rounded.AudioFile, contentDescription = null, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(copy.pickAudioButton, style = MaterialTheme.typography.labelLarge)
-            }
-        }
+                placeholder = {
+                    Text(
+                        text = copy.scannerHint,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                },
+                textStyle = MaterialTheme.typography.bodyLarge,
+                minLines = 4,
+                maxLines = 8,
+                shape = RoundedCornerShape(18.dp),
+                modifier = Modifier.fillMaxWidth(),
+            )
 
-        // Analyzing Amber banner
-        if (isAnalyzing) {
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = if (options.dark) SignalColors.AnalyzingContainerDark else SignalColors.AnalyzingContainerLight,
-                border = BorderStroke(2.dp, SignalColors.AnalyzingAmber),
+            // Primary analyze button
+            Button(
+                onClick = { scope.launch { runTextScan(inputText, channel) } },
+                enabled = !isAnalyzing && inputText.isNotBlank(),
+                shape = RoundedCornerShape(16.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = SignalColors.SafeEmerald,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 56.dp),
+            ) {
+                Icon(Icons.Rounded.Search, contentDescription = null, modifier = Modifier.size(22.dp))
+                Spacer(Modifier.width(10.dp))
+                Text(copy.checkNowButton, style = MaterialTheme.typography.titleMedium)
+            }
+
+            // Secondary pickers (Image QR/OCR + Call Audio ASR)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    modifier = Modifier.padding(16.dp),
+                OutlinedButton(
+                    onClick = { imagePicker.launch("image/*") },
+                    enabled = !isAnalyzing,
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 52.dp),
                 ) {
-                    CircularProgressIndicator(
-                        color = SignalColors.AnalyzingAmber,
-                        modifier = Modifier.size(28.dp),
-                        strokeWidth = 3.dp,
-                    )
-                    Column {
-                        Text(
-                            text = copy.analyzingTitle,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = if (options.dark) SignalColors.AnalyzingTextDark else SignalColors.AnalyzingTextLight,
+                    Icon(Icons.Rounded.QrCodeScanner, contentDescription = null, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(copy.pickImageButton, style = MaterialTheme.typography.labelLarge)
+                }
+                OutlinedButton(
+                    onClick = {
+                        channel = "call"
+                        statusNotice = asrEngine.status
+                        if (asrEngine.isReady) audioPicker.launch("audio/*")
+                    },
+                    enabled = !isAnalyzing,
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 52.dp),
+                ) {
+                    Icon(Icons.Rounded.AudioFile, contentDescription = null, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(copy.pickAudioButton, style = MaterialTheme.typography.labelLarge)
+                }
+            }
+
+            // Analyzing Amber banner
+            if (signal == DotState.ANALYZING) {
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = if (options.dark) SignalColors.AnalyzingContainerDark else SignalColors.AnalyzingContainerLight,
+                    border = BorderStroke(2.dp, SignalColors.AnalyzingAmber),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        modifier = Modifier.padding(16.dp),
+                    ) {
+                        CircularProgressIndicator(
+                            color = SignalColors.AnalyzingAmber,
+                            modifier = Modifier.size(28.dp),
+                            strokeWidth = 3.dp,
+                        )
+                        Column {
+                            Text(
+                                text = copy.analyzingTitle,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = if (options.dark) SignalColors.AnalyzingTextDark else SignalColors.AnalyzingTextLight,
+                            )
+                            Text(
+                                text = copy.analyzingSubtitle,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = if (options.dark) SignalColors.AnalyzingTextDark else SignalColors.AnalyzingTextLight,
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Honest ASR / OCR status notice
+            statusNotice?.let { notice ->
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.Top,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.padding(14.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Info,
+                            contentDescription = null,
+                            tint = SignalColors.AnalyzingAmber,
+                            modifier = Modifier.size(20.dp),
                         )
                         Text(
-                            text = copy.analyzingSubtitle,
+                            text = notice,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = if (options.dark) SignalColors.AnalyzingTextDark else SignalColors.AnalyzingTextLight,
+                            color = MaterialTheme.colorScheme.onSurface,
                         )
                     }
                 }
             }
-        }
 
-        // Honest ASR / OCR status notice
-        statusNotice?.let { notice ->
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Row(
-                    verticalAlignment = Alignment.Top,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.padding(14.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Info,
-                        contentDescription = null,
-                        tint = SignalColors.AnalyzingAmber,
-                        modifier = Modifier.size(20.dp),
-                    )
-                    Text(
-                        text = notice,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                }
+            // Result card
+            result?.let { scan ->
+                ExplainableResultCard(
+                    scan = scan,
+                    lang = options.lang,
+                    copy = copy,
+                    darkMode = options.dark,
+                    playback = playback,
+                    onToggleAudio = { voicePlayer.toggle(scan.type, options.lang, scan.uncertain) },
+                    onCall1930 = { dialCyberHelpline(context) },
+                )
             }
-        }
 
-        // Result card
-        result?.let { scan ->
-            ExplainableResultCard(
-                scan = scan,
-                lang = options.lang,
-                copy = copy,
-                darkMode = options.dark,
-                playback = playback,
-                onToggleAudio = { voicePlayer.toggle(scan.type, options.lang) },
-                onCall1930 = { dialCyberHelpline(context) },
-            )
+            Spacer(Modifier.height(12.dp))
         }
-
-        Spacer(Modifier.height(12.dp))
     }
 }
