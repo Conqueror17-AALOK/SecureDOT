@@ -1,21 +1,31 @@
-# SecureDot
+# SecureDot (`securedot/`)
 
-TechFiesta ’27 · FT-02 · Team MetaWiz · DMFT580_MetaWiz
+This directory contains the SecureDot Android application, ML pipeline, shared contracts, Python reference rules engine, and voice recording scripts.
 
-SecureDot helps people in India spot suspected scams and choose a safe next step in Marathi, Hindi or English. Phase 0 contains shared specifications and recording scripts only.
+For the full project overview, architecture, privacy guarantees, and setup guide, see the [root README](../README.md).
 
-## Planned architecture
+## Quick Commands
 
-Android scrubs sensitive data from text, links and UPI details, scores risk locally and sends a request to `POST /v1/analyze`. The server combines those signals with ML analysis. Android displays the explanation and selects a local recording using the returned clip key and requested language.
+### Android App (`android-app/`)
+```bash
+cd android-app
+./gradlew test assembleDebug
+```
+*(On Windows PowerShell, use `.\gradlew.bat test assembleDebug`.)*
 
-## Team setup
+### Python Security Engine Tests (`server/`)
+```bash
+python -m unittest discover -s server/tests -v
+```
 
-Start in `securedot/`. No build or service setup is required.
+### Shared Contracts (`shared/`)
+- **`api-contract.json`** — Draft 2020-12 JSON schemas at `#/$defs/request` and `#/$defs/response`. All fields are required (empty arrays, empty text, and `null` UPI payload when absent). Scores are integers `0..100`.
+- **`scam-taxonomy.json`** — Seven canonical labels (`fake_kyc`, `digital_arrest`, `qr_pay_trap`, `phishing_url`, `investment_task`, `fake_customer_care`, `legitimate`) synced with voice clip keys.
+- **`allowlist-domains.json`** — Verified bank/institution domains, URL shorteners, and provisional TLD watchlist.
+- **`verified-helplines.json`** — Verified Indian helplines (`1930`, SBI `18001234`, HDFC `18001600`/`18002600`). Keep unverified bank shortcodes disabled.
 
-- **Android and server** use the Draft 2020-12 schemas in `shared/api-contract.json` at `#/$defs/request` and `#/$defs/response`. All fields are required. Use empty arrays, empty text and a null UPI payload when absent. Scores are integers from 0 to 100. Channels, severity levels and sources are initial team conventions.
-- **ML** uses the seven labels in `shared/scam-taxonomy.json`. Keep labels and clip keys synchronized with the schema. Safe actions are English defaults for localization. Domain lists are review signals, including a provisional TLD watchlist.
-- **Voice contributors** follow `docs/voice-recording-script.md`. Recordings belong in `android-app/app/src/main/res/raw/`.
+### Voice Recording Contributors (`docs/`)
+Follow [voice-recording-script.md](docs/voice-recording-script.md) and place `<voice_clip_key>_<lang>.ogg` recordings in `android-app/app/src/main/res/raw/`.
 
-## Reference checks
-
-Review contacts against the [National Cybercrime Reporting Portal](https://cybercrime.gov.in/Webform/crmcondi.aspx), [SBI](https://sbi.bank.in/en/web/customer-care/contact-us) and [HDFC Bank](https://www.hdfc.bank.in/contact-us/customer-care) before release. Keep unverified bank shortcodes disabled. For domain and script reviews, see the [RBI bank directory](https://www.rbi.org.in/scripts/banklinks.aspx), [NPCI fraud guidance](https://www.npci.org.in/fraud-awareness) and [Cyber Byte scam examples](https://crpf.mha.gov.in/Upload/MediaGallery/SPL_EDITION_CYBERBYTE_OCTOBER_2026_ENGLISH.pdf).
+### ML Pipeline (`ml/`)
+Install `ml/requirements.txt` (Python 3.12) only when regenerating data, retraining the gatekeeper, or running `ml/scripts/eval_benchmark.py`.
