@@ -27,6 +27,8 @@ fun HomeScreen(
     options: Options,
     modelState: ModelState,
     asrReady: Boolean,
+    ready: Boolean,
+    onManageProtection: () -> Unit,
     onToggleLive: (Boolean) -> Unit,
     onOpenScan: () -> Unit,
     onOpenAudioScan: () -> Unit,
@@ -35,16 +37,17 @@ fun HomeScreen(
     onOpenPrivacy: () -> Unit,
 ) {
     val copy = LocalizedStrings.forLang(options.lang)
-    val heroAccent = if (options.live) SignalColors.SafeEmerald else SignalColors.AnalyzingAmber
+    val active = options.live && ready
+    val heroAccent = if (active) SignalColors.SafeEmerald else SignalColors.AnalyzingAmber
     val heroContainer = when {
-        options.live && options.dark -> SignalColors.SafeContainerDark
-        options.live -> SignalColors.SafeContainerLight
+        active && options.dark -> SignalColors.SafeContainerDark
+        active -> SignalColors.SafeContainerLight
         options.dark -> SignalColors.AnalyzingContainerDark
         else -> SignalColors.AnalyzingContainerLight
     }
     val heroTextColor = when {
-        options.live && options.dark -> SignalColors.SafeTextDark
-        options.live -> SignalColors.SafeTextLight
+        active && options.dark -> SignalColors.SafeTextDark
+        active -> SignalColors.SafeTextLight
         options.dark -> SignalColors.AnalyzingTextDark
         else -> SignalColors.AnalyzingTextLight
     }
@@ -110,20 +113,27 @@ fun HomeScreen(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Icon(
-                        imageVector = if (options.live) Icons.Rounded.Shield else Icons.Rounded.PauseCircle,
+                        imageVector = if (active) Icons.Rounded.Shield else Icons.Rounded.PauseCircle,
                         contentDescription = null,
                         tint = heroAccent,
                         modifier = Modifier.size(42.dp),
                     )
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = if (options.live) copy.protectedTitle else copy.pausedTitle,
+                            text = if (active) copy.protectedTitle else copy.pausedTitle,
                             style = MaterialTheme.typography.headlineMedium,
                             color = heroTextColor,
                         )
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            text = if (options.live) copy.protectedSubtitle else copy.pausedSubtitle,
+                            text = if (!active) copy.pausedSubtitle
+                            else if (options.mode == com.metawiz.securedot.data.Protection.NOTIFICATIONS)
+                                when (options.lang) {
+                                    "mr" -> "नवीन मेसेज सूचना तपासल्या जात आहेत."
+                                    "hi" -> "नई संदेश सूचनाओं की जाँच चालू है।"
+                                    else -> "Checking new message notifications."
+                                }
+                            else copy.protectedSubtitle,
                             style = MaterialTheme.typography.bodyMedium,
                             color = heroTextColor,
                         )
@@ -136,13 +146,13 @@ fun HomeScreen(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(
-                        text = "${copy.liveProtection}: ${if (options.live) copy.liveOn else copy.liveOff}",
+                        text = "${copy.liveProtection}: ${if (active) copy.liveOn else copy.liveOff}",
                         style = MaterialTheme.typography.titleMedium,
                         color = heroTextColor,
                         modifier = Modifier.weight(1f),
                     )
                     Switch(
-                        checked = options.live,
+                        checked = active,
                         onCheckedChange = onToggleLive,
                         colors = SwitchDefaults.colors(
                             checkedThumbColor = Color.White,
@@ -163,10 +173,14 @@ fun HomeScreen(
             ) {
                 ActionTile(
                     title = copy.liveProtection,
-                    subtitle = if (options.live) copy.liveOn else copy.liveOff,
-                    icon = if (options.live) Icons.Rounded.Security else Icons.Rounded.Pause,
+                    subtitle = when (options.lang) {
+                        "mr" -> "सेटिंग्ज"
+                        "hi" -> "सेटिंग्स"
+                        else -> "Manage access"
+                    },
+                    icon = if (active) Icons.Rounded.Security else Icons.Rounded.Pause,
                     accent = heroAccent,
-                    onClick = { onToggleLive(!options.live) },
+                    onClick = onManageProtection,
                     modifier = Modifier.weight(1f),
                 )
                 ActionTile(

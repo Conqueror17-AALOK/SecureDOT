@@ -3,6 +3,8 @@ package com.metawiz.securedot.data
 import com.google.gson.JsonObject
 import com.metawiz.securedot.ml.TFLiteGatekeeper
 import com.metawiz.securedot.security.*
+import com.metawiz.securedot.service.Hit
+import com.metawiz.securedot.service.LivePolicy
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.*
@@ -52,6 +54,22 @@ class Analyzer(private val engine: SecurityEngine, private val gate: TFLiteGatek
         val backend = data["backend"].asString
         if (data["ready"].asBoolean) "Connected · $backend" else "Connected · rules fallback"
     } ?: "Connection failed. Offline checks remain available."
+
+    // Screen and notification scans have a separate, closed-vocabulary wire format.
+    suspend fun liveVerdict(local: Analysis, tags: Set<String>, channel: String, opts: Options): Hit? {
+        if (!opts.live || !opts.liveServer || opts.mode == Protection.OFF ||
+            (opts.base.isBlank() && opts.config.isBlank())) return null
+        val body = LivePolicy.summarize(local, tags, channel, opts.lang)
+        return timed {
+            val result = api.analyze(endpoint(opts) + "/v1/analyze", body)
+            val label = result["scam_type"].asString
+            val score = result["risk_score"].asInt
+            require(label in engine.rules.actions && label != "legitimate")
+            require(result["is_scam"].asBoolean && score in 50..100)
+            require(label == result["voice_clip_key"].asString)
+            Hit(label, maxOf(score, local.score), local.flags + "server_review")
+        }
+    }
 
     suspend fun scan(raw: String, channel: String, opts: Options, localOnly: Boolean = false): Scan =
         withContext(Dispatchers.Default) {

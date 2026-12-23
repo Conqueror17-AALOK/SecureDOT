@@ -18,7 +18,12 @@ data class AlertSummary(
     val timestampMs: Long,
 )
 
+enum class Protection { OFF, SCREEN, NOTIFICATIONS }
+
 data class Options(
+    val disclosed: Boolean = false,
+    val mode: Protection = Protection.OFF,
+    val liveServer: Boolean = false,
     val base: String = "",
     val config: String = "",
     val lang: String = "en",
@@ -46,6 +51,8 @@ class PreferencesStore(context: Context) {
     private val config = stringPreferencesKey("config")
     private val lang = stringPreferencesKey("language")
     private val dark = booleanPreferencesKey("dark")
+    private val mode = stringPreferencesKey("consented_protection_v1")
+    private val liveServer = booleanPreferencesKey("live_signals_v1")
     private val live = booleanPreferencesKey("live")
     private val count = intPreferencesKey("alerts")
     private val totalScans = intPreferencesKey("total_scans")
@@ -70,6 +77,9 @@ class PreferencesStore(context: Context) {
             gson.fromJson<List<AlertSummary>>(p[recentAlerts], listType)
         }.getOrNull().orEmpty()
         Options(
+            disclosed = p[mode] != null,
+            mode = Protection.entries.firstOrNull { it.name == p[mode] } ?: Protection.OFF,
+            liveServer = p[liveServer] ?: false,
             base = p[base].orEmpty(),
             config = p[config].orEmpty(),
             lang = p[lang] ?: "mr",
@@ -85,6 +95,9 @@ class PreferencesStore(context: Context) {
     suspend fun endpoints(server: String, remote: String) {
         require(listOf(server, remote).all { it.isEmpty() || validEndpoint(it) })
         store.edit {
+            if (server.trim() != it[base].orEmpty() || remote.trim() != it[config].orEmpty()) {
+                it[liveServer] = false
+            }
             it[base] = server.trim()
             it[config] = remote.trim()
         }
@@ -97,6 +110,14 @@ class PreferencesStore(context: Context) {
 
     suspend fun appearance(value: Boolean) {
         store.edit { it[dark] = value }
+    }
+
+    suspend fun consent(choice: Protection, sendSignals: Boolean) {
+        store.edit {
+            it[mode] = choice.name
+            it[liveServer] = choice != Protection.OFF && sendSignals
+            it[live] = choice != Protection.OFF
+        }
     }
 
     suspend fun protection(value: Boolean) {

@@ -4,14 +4,16 @@
     <!-- Optional API calls to POST /v1/analyze and GET /health. Offline checks work without it. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <application
         android:name=".SecureDotApp"
         android:allowBackup="false"
+        android:dataExtractionRules="@xml/protection_data_rules"
         android:fullBackupContent="false"
         android:icon="@drawable/securedot_logo"
         android:label="@string/app_name"
         android:networkSecurityConfig="@xml/network_security_config"
-        android:roundIcon="@drawable/securedot_logo"
         android:supportsRtl="true"
         android:theme="@style/Theme.SecureDot">
 
@@ -49,6 +51,27 @@
             </intent-filter>
         </activity>
 
+        <service
+            android:name=".service.SecureDotAccessibilityService"
+            android:exported="true"
+            android:label="@string/screen_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data android:name="android.accessibilityservice"
+                android:resource="@xml/accessibility_service_config" />
+        </service>
+
+        <service
+            android:name=".service.NotificationFallbackService"
+            android:exported="true"
+            android:label="@string/listener_label"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
     </application>
 
 </manifest>

@@ -102,7 +102,13 @@ object LocalizedStrings {
         }
     }
 
-    fun flagLabel(flag: String, lang: String): String = when (lang) {
+    fun flagLabel(flag: String, lang: String): String = if (flag == "server_review") {
+        when (lang) {
+            "mr" -> "सर्व्हरला संशयास्पद संकेत आढळले."
+            "hi" -> "सर्वर ने संदिग्ध संकेत पहचाने।"
+            else -> "The server flagged this combination of risk signals."
+        }
+    } else when (lang) {
         "mr" -> when (flag) {
             "pay_instead_of_receive" -> "पैसे घेण्यासाठी नाही, पाठवण्यासाठी हा QR कोड आहे."
             "bank_lookalike" -> "ही वेबसाइट बँकेच्या अधिकृत नावासारखी बनावट दिसते."
@@ -162,7 +168,7 @@ object LocalizedStrings {
     private val english = UiCopy(
         appTagline = "On-device Scam Guard",
         protectedTitle = "All Good — Protected",
-        protectedSubtitle = "Checks text as you type in the scanner.",
+        protectedSubtitle = "Checking visible text in supported apps.",
         pausedTitle = "Protection Paused",
         pausedSubtitle = "Manual checks and share-sheet scans still work offline anytime.",
         liveProtection = "Live Protection",
@@ -174,7 +180,7 @@ object LocalizedStrings {
         checkCallAudioSub = "Offline ASR / text",
         languageTile = "Language",
         privacyPill = "DPDP-Ready · Zero Raw Chats Stored",
-        phaseNote = "Paste text or use Share to check a message. SecureDot cannot read other apps.",
+        phaseNote = "Manage screen or notification access in Live Protection. Manual scans always work.",
         alertsSummaryTitle = "Anonymized Device Summary",
         scansLabel = "Checked",
         threatsLabel = "Flagged",
@@ -213,7 +219,7 @@ object LocalizedStrings {
             "Only anonymized counters and categories (type, risk score, source, timestamp) are saved on-device. Raw messages, links, and screenshots are never stored.",
             "Call audio stays 100% on your device and is never uploaded to any server.",
             "If offline or the server takes longer than 3 seconds, SecureDot falls back to local deterministic rules.",
-            "SecureDot requests no SMS, Call Log, Overlay, or Accessibility permissions.",
+            "Screen or notification checks require separate consent. Automatic checks never upload message text.",
             "Tapping Call 1930 opens the phone dialer so you stay in full control.",
         ),
         shareEmptyHint = "Share any suspicious text, link, screenshot, or call recording to SecureDot, or enter it below.",
@@ -222,7 +228,7 @@ object LocalizedStrings {
     private val marathi = UiCopy(
         appTagline = "ऑन-डिव्हाइस फसवणूक रक्षक",
         protectedTitle = "सर्व ठीक — सुरक्षित",
-        protectedSubtitle = "स्कॅनरमध्ये लिहिताना मजकूर तपासला जातो.",
+        protectedSubtitle = "निवडलेल्या अ‍ॅपमधील दिसणारा मजकूर तपासला जातो.",
         pausedTitle = "संरक्षण तात्पुरते थांबवले",
         pausedSubtitle = "मॅन्युअल तपासणी आणि शेअर-शीट स्कॅन कधीही ऑफलाइन सुरू राहतात.",
         liveProtection = "लाइव्ह संरक्षण",
@@ -234,7 +240,7 @@ object LocalizedStrings {
         checkCallAudioSub = "ऑफलाइन ASR / मजकूर",
         languageTile = "भाषा",
         privacyPill = "DPDP-सज्ज · कोणतेही मूळ चॅट साठवले जात नाही",
-        phaseNote = "तपासण्यासाठी मजकूर पेस्ट किंवा शेअर करा. इतर अ‍ॅपमधील मजकूर वाचला जात नाही.",
+        phaseNote = "स्क्रीन किंवा सूचना तपासण्यासाठी लाइव्ह संरक्षण निवडा.",
         alertsSummaryTitle = "अनामित सुरक्षा सारांश",
         scansLabel = "तपासलेले",
         threatsLabel = "धोकादायक",
@@ -273,7 +279,7 @@ object LocalizedStrings {
             "फोनवर फक्त अनामित संख्या व प्रकार (धोका श्रेणी, स्कोअर, वेळ) जतन केले जातात. मूळ मेसेज, लिंक किंवा स्क्रीनशॉट कधीही जतन होत नाहीत.",
             "कॉल ऑडिओ पूर्णपणे तुमच्या फोनवरच राहतो; तो कधीही अपलोड केला जात नाही.",
             "इंटरनेट नसेल किंवा सर्व्हरला 3 सेकंदांपेक्षा जास्त वेळ लागला तर स्थानिक नियम तात्काळ काम करतात.",
-            "या अ‍ॅपमध्ये SMS, Call Log, Overlay किंवा Accessibility परवानगी मागितली जात नाही.",
+            "स्क्रीन किंवा सूचना तपासण्यासाठी तुमची परवानगी आवश्यक आहे.",
             "1930 वर क्लिक केल्यावर फक्त डायलर उघडतो — कॉल करण्याचा निर्णय नेहमी तुमचाच असतो.",
         ),
         shareEmptyHint = "कोणताही संशयास्पद मजकूर, लिंक, स्क्रीनशॉट किंवा कॉल रेकॉर्डिंग SecureDot मध्ये शेअर करा किंवा खाली पेस्ट करा.",
@@ -282,7 +288,7 @@ object LocalizedStrings {
     private val hindi = UiCopy(
         appTagline = "ऑन-डिवाइस स्कैम सुरक्षा",
         protectedTitle = "सब ठीक — सुरक्षित",
-        protectedSubtitle = "स्कैनर में लिखते ही संदेश की जाँच होती है।",
+        protectedSubtitle = "चुने हुए ऐप में दिखने वाले संदेशों की जाँच चालू है।",
         pausedTitle = "सुरक्षा अस्थायी रूप से रुकी",
         pausedSubtitle = "मैन्युअल और शेयर-शीट जांच कभी भी ऑफलाइन चलती रहेगी।",
         liveProtection = "लाइव सुरक्षा",
@@ -294,7 +300,7 @@ object LocalizedStrings {
         checkCallAudioSub = "ऑफलाइन ASR / टेक्स्ट",
         languageTile = "भाषा",
         privacyPill = "DPDP-तैयार · कोई कच्ची चैट सेव नहीं",
-        phaseNote = "जाँच के लिए संदेश पेस्ट या शेयर करें। दूसरे ऐप के संदेश नहीं पढ़े जाते।",
+        phaseNote = "स्क्रीन या सूचनाओं की जाँच के लिए लाइव सुरक्षा चुनें।",
         alertsSummaryTitle = "अनाम सुरक्षा सारांश",
         scansLabel = "जांचे गए",
         threatsLabel = "संदिग्ध",
@@ -333,7 +339,7 @@ object LocalizedStrings {
             "डिवाइस पर केवल अनाम गिनती व श्रेणियां (प्रकार, जोखिम स्कोर, समय) सेव होती हैं। कच्चे मैसेज, लिंक या स्क्रीनशॉट कभी सेव नहीं होते।",
             "कॉल ऑडियो पूरी तरह आपके फोन पर रहता है और कभी सर्वर पर नहीं भेजा जाता।",
             "ऑफलाइन होने पर या सर्वर से 3 सेकंड में जवाब न मिलने पर स्थानीय नियम तुरंत काम करते हैं।",
-            "इस ऐप में SMS, Call Log, Overlay या Accessibility अनुमति नहीं मांगी जाती।",
+            "स्क्रीन या सूचनाओं की जाँच के लिए आपकी सहमति ज़रूरी है।",
             "1930 बटन केवल फोन डायलर खोलता है — कॉल का नियंत्रण हमेशा आपके पास रहता है।",
         ),
         shareEmptyHint = "कोई भी संदिग्ध टेक्स्ट, लिंक, स्क्रीनशॉट या कॉल रिकॉर्डिंग SecureDot पर शेयर करें या नीचे पेस्ट करें।",

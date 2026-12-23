@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -320,7 +321,7 @@ fun ExplainableResultCard(
                             modifier = Modifier.heightIn(min = 50.dp),
                         ) {
                             Icon(
-                                imageVector = if (playback.playing) Icons.Rounded.Stop else Icons.Rounded.VolumeUp,
+                                imageVector = if (playback.playing) Icons.Rounded.Stop else Icons.AutoMirrored.Rounded.VolumeUp,
                                 contentDescription = null,
                                 modifier = Modifier.size(22.dp),
                             )

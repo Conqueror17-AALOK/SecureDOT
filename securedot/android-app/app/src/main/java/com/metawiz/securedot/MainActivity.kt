@@ -10,6 +10,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import com.metawiz.securedot.ui.screens.HomeScreen
+import com.metawiz.securedot.ui.screens.ProtectionScreen
+import com.metawiz.securedot.ui.screens.protectionReady
+import com.metawiz.securedot.data.Protection
 import com.metawiz.securedot.ui.screens.PrivacyGuaranteesScreen
 import com.metawiz.securedot.ui.screens.ScanScreen
 import com.metawiz.securedot.ui.screens.SettingsScreen
@@ -17,7 +20,7 @@ import com.metawiz.securedot.ui.strings.LocalizedStrings
 import com.metawiz.securedot.ui.theme.SecureDotTheme
 import kotlinx.coroutines.launch
 
-private enum class Route { HOME, SCAN, SCAN_AUDIO, SETTINGS, PRIVACY }
+private enum class Route { HOME, SCAN, SCAN_AUDIO, SETTINGS, PRIVACY, PROTECTION }
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -29,7 +32,8 @@ class MainActivity : ComponentActivity() {
             val options = loadedOptions ?: return@setContent
             val modelState by app.gatekeeper.stateFlow.collectAsState()
             val scope = rememberCoroutineScope()
-            var route by remember { mutableStateOf(Route.HOME) }
+            val ready = protectionReady(options.mode)
+            var route by remember { mutableStateOf(if (options.disclosed) Route.HOME else Route.PROTECTION) }
             var privacyReturnRoute by remember { mutableStateOf(Route.HOME) }
 
             BackHandler(enabled = route != Route.HOME) {
@@ -39,11 +43,17 @@ class MainActivity : ComponentActivity() {
             SecureDotTheme(darkMode = options.dark) {
                 Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
                     when (route) {
+                        Route.PROTECTION -> ProtectionScreen(options, app.preferences) { route = Route.HOME }
                         Route.HOME -> HomeScreen(
                             options = options,
                             modelState = modelState,
                             asrReady = app.asrEngine.isReady,
-                            onToggleLive = { enabled -> scope.launch { app.preferences.protection(enabled) } },
+                            ready = ready,
+                            onManageProtection = { route = Route.PROTECTION },
+                            onToggleLive = { enabled ->
+                                if (enabled && !ready) route = Route.PROTECTION
+                                else scope.launch { app.preferences.protection(enabled) }
+                            },
                             onOpenScan = { route = Route.SCAN },
                             onOpenAudioScan = { route = Route.SCAN_AUDIO },
                             onCycleLanguage = {
