@@ -135,7 +135,7 @@ SecureDOT/
 | **On-Device ML & Vision** | Google LiteRT `1.2.0` (`gatekeeper_int8.tflite`), ML Kit Barcode Scanning `17.3.0`, Text Recognition `16.0.1` (Latin & Devanagari) |
 | **Networking (Optional)** | Retrofit `2.11.0`, OkHttp `4.12.0`, Gson `2.11.0` |
 | **ML Pipeline** | Python `3.12`, PyTorch `2.9.1`, Transformers `4.57.6` (`distilbert-base-multilingual-cased` / `google/mobilebert-uncased`), TensorFlow `2.20.0`, NumPy |
-| **Validation & Rules** | Python `unittest`, JUnit `4.13.2`, JSON Schema Draft 2020-12 (`jsonschema`), `RapidFuzz` |
+| **Validation & Rules** | Python `pytest`, JUnit `4.13.2`, JSON Schema Draft 2020-12 (`jsonschema`), `RapidFuzz` |
 
 ---
 
@@ -178,7 +178,7 @@ adb shell am start -n com.metawiz.securedot/.MainActivity
 ### 3. Run Python Security Engine Tests
 ```bash
 cd securedot
-python -m unittest discover -s server/tests -v
+python -m pytest server/tests -v
 ```
 
 ### 4. ML Pipeline *(Optional)*

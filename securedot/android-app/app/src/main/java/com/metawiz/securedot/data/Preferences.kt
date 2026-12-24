@@ -16,6 +16,7 @@ data class AlertSummary(
     val riskScore: Int,
     val source: String,
     val timestampMs: Long,
+    val uncertain: Boolean = false,
 )
 
 enum class Protection { OFF, SCREEN, NOTIFICATIONS }
@@ -28,6 +29,7 @@ data class Options(
     val config: String = "",
     val lang: String = "en",
     val dark: Boolean = false,
+    val largeText: Boolean = false,
     val live: Boolean = true,
     val pinMascot: Boolean = true,
     val count: Int = 0,
@@ -51,6 +53,7 @@ class PreferencesStore(context: Context) {
     private val base = stringPreferencesKey("base")
     private val config = stringPreferencesKey("config")
     private val lang = stringPreferencesKey("language")
+    private val largeText = booleanPreferencesKey("large_text")
     private val dark = booleanPreferencesKey("dark")
     private val mode = stringPreferencesKey("consented_protection_v1")
     private val liveServer = booleanPreferencesKey("live_signals_v1")
@@ -85,6 +88,7 @@ class PreferencesStore(context: Context) {
             base = p[base].orEmpty(),
             config = p[config].orEmpty(),
             lang = p[lang] ?: "mr",
+            largeText = p[largeText] ?: false,
             dark = p[dark] ?: false,
             live = p[live] ?: true,
             pinMascot = p[pinMascot] ?: true,
@@ -111,6 +115,10 @@ class PreferencesStore(context: Context) {
         store.edit { it[lang] = safe }
     }
 
+    suspend fun largeText(enabled: Boolean) {
+        store.edit { it[largeText] = enabled }
+    }
+
     suspend fun appearance(value: Boolean) {
         store.edit { it[dark] = value }
     }
@@ -132,7 +140,7 @@ class PreferencesStore(context: Context) {
     }
 
     /** Records ONLY anonymized scan metrics — never raw messages, screenshots, URLs, phones, or OTPs. */
-    suspend fun recordScan(scamType: String, riskScore: Int, source: String) {
+    suspend fun recordScan(scamType: String, riskScore: Int, source: String, uncertain: Boolean = false) {
         val safeType = if (scamType in allowedTypes) scamType else "phishing_url"
         val safeScore = riskScore.coerceIn(0, 100)
         val safeSource = source.takeIf { it in setOf("rules_only_offline", "llm+rules", "local", "server", "hybrid") } ?: "unknown"
@@ -145,13 +153,12 @@ class PreferencesStore(context: Context) {
                 }.getOrNull() ?: mutableMapOf()
                 existing[safeType] = (existing[safeType] ?: 0) + 1
                 prefs[categoryCounts] = gson.toJson(existing)
-
-                val history: MutableList<AlertSummary> = runCatching {
-                    gson.fromJson<List<AlertSummary>>(prefs[recentAlerts], listType)?.toMutableList()
-                }.getOrNull() ?: mutableListOf()
-                history.add(0, AlertSummary(safeType, safeScore, safeSource, System.currentTimeMillis()))
-                prefs[recentAlerts] = gson.toJson(history.take(20))
             }
+            val history = runCatching {
+                gson.fromJson<List<AlertSummary>>(prefs[recentAlerts], listType)
+            }.getOrNull().orEmpty()
+            val entry = AlertSummary(safeType, safeScore, safeSource, System.currentTimeMillis(), uncertain)
+            prefs[recentAlerts] = gson.toJson((listOf(entry) + history).take(20))
         }
     }
 

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">SecureDot</string>
+    <string name="app_name" translatable="false">SecureDot</string>
     <string name="share_scan_label">Check with SecureDot</string>
     <string name="screen_label">SecureDot screen protection</string>
     <string name="listener_label">SecureDot notification checks</string>

@@ -15,7 +15,7 @@ cd android-app
 
 ### Python Security Engine Tests (`server/`)
 ```bash
-python -m unittest discover -s server/tests -v
+python -m pytest server/tests -v
 ```
 
 ### Shared Contracts (`shared/`)

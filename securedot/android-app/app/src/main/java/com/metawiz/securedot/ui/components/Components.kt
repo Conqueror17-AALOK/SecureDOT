@@ -1,6 +1,7 @@
 package com.metawiz.securedot.ui.components
 
 import android.content.Context
+import com.metawiz.securedot.ui.strings.words
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.animation.core.*
@@ -13,7 +14,14 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalDensity
+import com.metawiz.securedot.ui.strings.*
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -30,14 +38,14 @@ import com.metawiz.securedot.ui.theme.SignalColors
 import kotlin.math.abs
 import kotlin.math.sin
 
-fun dialCyberHelpline(context: Context) {
+fun dialCyberHelpline(context: Context, lang: String = "en") {
     val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:1930")).apply {
         flags = Intent.FLAG_ACTIVITY_NEW_TASK
     }
     try {
         context.startActivity(intent)
     } catch (_: android.content.ActivityNotFoundException) {
-        android.widget.Toast.makeText(context, "Call 1930 from a phone", android.widget.Toast.LENGTH_LONG).show()
+        android.widget.Toast.makeText(context, lang.words("Call 1930 from a phone", "फ़ोन से 1930 डायल करें", "फोनवरून 1930 डायल करा"), android.widget.Toast.LENGTH_LONG).show()
     }
 }
 
@@ -56,22 +64,16 @@ fun ActionTile(
         shadowElevation = 3.dp,
         modifier = modifier.fillMaxHeight(),
     ) {
-        Column(Modifier.padding(14.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Box(
-                    Modifier.size(42.dp).clip(RoundedCornerShape(13.dp))
-                        .background(accent.copy(alpha = .13f)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(icon, null, tint = accent, modifier = Modifier.size(25.dp))
-                }
-                Icon(Icons.AutoMirrored.Rounded.ArrowForward, null,
-                    Modifier.size(19.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 14.dp).heightIn(min = 40.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.size(34.dp).background(accent.copy(alpha = .11f), RoundedCornerShape(11.dp)),
+                contentAlignment = Alignment.Center) {
+                Icon(icon, null, tint = accent, modifier = Modifier.size(23.dp))
             }
-            Spacer(Modifier.height(8.dp))
-            Text(title, style = MaterialTheme.typography.labelLarge)
-            Text(subtitle, style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(title, Modifier.weight(1f).clearAndSetSemantics { contentDescription = "$title. $subtitle" },
+                style = MaterialTheme.typography.labelLarge)
+            if (LocalDensity.current.fontScale <= 1.1f) Icon(Icons.Rounded.ChevronRight, null,
+                Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -118,7 +120,7 @@ fun ExplainableResultCard(
     copy: UiCopy,
     darkMode: Boolean,
     playback: Playback,
-    onToggleAudio: () -> Unit,
+    onToggleAudio: (String) -> Unit,
     onCall1930: () -> Unit,
 ) {
     val isThreat = scan.threat
@@ -150,214 +152,105 @@ fun ExplainableResultCard(
         isCaution -> copy.cautionTitle
         else -> copy.safeTitle
     }
-    val statusIcon = when {
-        isThreat -> Icons.Rounded.Warning
-        isCaution -> Icons.Rounded.Info
-        else -> Icons.Rounded.CheckCircle
-    }
+    val labels = Labels(lang)
+    val colors = MaterialTheme.colorScheme
+    val type = MaterialTheme.typography
+    val shape = RoundedCornerShape(20.dp)
+    var spoken by remember(lang) { mutableStateOf(lang) }
+    var choosing by remember { mutableStateOf(false) }
+    val score = remember(scan) { Animatable(0f) }
+    LaunchedEffect(scan) { score.animateTo(scan.score.coerceIn(0, 100).toFloat(), tween(850)) }
 
-    Card(
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(2.dp, accent),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-            modifier = Modifier.padding(18.dp),
-        ) {
-            // Traffic-light header banner
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = container,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.padding(14.dp),
-                ) {
-                    Icon(
-                        imageVector = statusIcon,
-                        contentDescription = null,
-                        tint = accent,
-                        modifier = Modifier.size(34.dp),
-                    )
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = titleText,
-                            style = MaterialTheme.typography.titleLarge,
-                            color = headingColor,
-                        )
-                        if (!isCaution) Text(
-                            text = LocalizedStrings.scamLabel(scan.type, lang),
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Medium,
-                            color = headingColor,
-                        )
-                    }
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = accent,
-                    ) {
-                        Text(
-                            text = "${scan.score}/100",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = if (isThreat) Color.White else Color(0xFF141417),
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                        )
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Surface(shape = shape, shadowElevation = 2.dp, modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Box(Modifier.size((148 * LocalDensity.current.fontScale.coerceIn(1f, 1.6f)).dp)
+                    .clearAndSetSemantics {
+                        contentDescription = "${labels.risk} ${scan.score}/100"
+                        liveRegion = LiveRegionMode.Polite
+                    }, contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(progress = { score.value / 100f }, modifier = Modifier.fillMaxSize(),
+                        color = accent, strokeWidth = 12.dp, trackColor = accent.copy(alpha = .15f),
+                        strokeCap = StrokeCap.Round)
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(score.value.toInt().toString(), color = headingColor, style = type.headlineLarge,
+                            fontSize = 44.sp, lineHeight = 50.sp, fontWeight = FontWeight.Black)
+                        Text("/100", color = colors.onSurfaceVariant, style = type.titleMedium)
                     }
                 }
+                if (isThreat) Surface(shape = RoundedCornerShape(16.dp), color = container) {
+                    Row(Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.Warning, null, tint = headingColor)
+                        Spacer(Modifier.width(8.dp))
+                        Text(LocalizedStrings.scamLabel(scan.type, lang), style = type.titleMedium, color = headingColor)
+                    }
+                }
+                Text(titleText, style = type.titleLarge, color = headingColor, textAlign = TextAlign.Center)
+                Text(scan.explanation, style = type.bodyMedium, textAlign = TextAlign.Center)
             }
-
-            // Explanation paragraph
-            Text(
-                text = scan.explanation,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-
-            Text(
-                text = listOfNotNull(scan.source, scan.gate).joinToString(" · ").replace('_', ' '),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-
-            // Recorded or synthesized alert with playback progress
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.padding(12.dp),
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Button(
-                            onClick = onToggleAudio,
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = accent,
-                                contentColor = if (isThreat) Color.White else Color(0xFF141417),
-                            ),
-                            modifier = Modifier.heightIn(min = 50.dp),
-                        ) {
-                            Icon(
-                                imageVector = if (playback.playing) Icons.Rounded.Stop else Icons.AutoMirrored.Rounded.VolumeUp,
-                                contentDescription = null,
-                                modifier = Modifier.size(22.dp),
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                text = if (playback.playing) copy.stopListeningButton else copy.listenButton,
-                                style = MaterialTheme.typography.labelLarge,
-                            )
+        }
+        Surface(shape = shape, shadowElevation = 2.dp) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(labels.voice, Modifier.weight(1f), style = type.labelLarge)
+                    Box {
+                        TextButton(onClick = { choosing = true }, enabled = !playback.playing) {
+                            Text(LocalizedStrings.languageDisplayName(spoken), color = colors.onPrimaryContainer)
+                            Icon(Icons.Rounded.ExpandMore, null, tint = colors.onPrimaryContainer)
                         }
-                        WaveformBar(
-                            playback = playback,
-                            accentColor = accent,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                    if (playback.message.isNotBlank()) {
-                        Text(
-                            text = playback.message,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-
-            // Red flags
-            if (scan.reasons.isNotEmpty()) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        text = copy.redFlagsTitle,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    scan.reasons.distinct().forEach { reason ->
-                        Row(
-                            verticalAlignment = Alignment.Top,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Flag,
-                                contentDescription = null,
-                                tint = accent,
-                                modifier = Modifier
-                                    .padding(top = 3.dp)
-                                    .size(18.dp),
-                            )
-                            Text(
-                                text = LocalizedStrings.flagLabel(reason, lang),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
+                        DropdownMenu(expanded = choosing, onDismissRequest = { choosing = false }) {
+                            listOf("en", "hi", "mr").forEach { code ->
+                                DropdownMenuItem(text = { Text(LocalizedStrings.languageDisplayName(code)) },
+                                    onClick = { spoken = code; choosing = false })
+                            }
                         }
                     }
                 }
-            }
-
-            // Safe actions
-            if (scan.actions.isNotEmpty()) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        text = copy.safeActionsTitle,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    scan.actions.forEach { action ->
-                        Row(
-                            verticalAlignment = Alignment.Top,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Shield,
-                                contentDescription = null,
-                                tint = SignalColors.SafeEmerald,
-                                modifier = Modifier
-                                    .padding(top = 3.dp)
-                                    .size(18.dp),
-                            )
-                            Text(
-                                text = action,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                        }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Button(onClick = { onToggleAudio(spoken) },
+                        colors = ButtonDefaults.buttonColors(containerColor = if (darkMode) colors.primary else Color(0xFF007853),
+                            contentColor = if (darkMode) colors.onPrimary else Color.White)) {
+                        Icon(if (playback.playing) Icons.Rounded.Stop else Icons.Rounded.PlayArrow, null)
+                        Spacer(Modifier.width(4.dp))
+                        Text(if (playback.playing) copy.stopListeningButton else copy.listenButton)
                     }
+                    WaveformBar(playback, colors.primary, Modifier.weight(1f))
                 }
+                if (playback.message.isNotBlank()) Text(playback.message, style = type.bodyMedium)
             }
-
-            // One-tap Cybercrime Helpline 1930 (ACTION_DIAL only — user confirms call)
-            Button(
-                onClick = onCall1930,
-                shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = if (isThreat) SignalColors.ThreatCrimson else MaterialTheme.colorScheme.secondary,
-                    contentColor = if (isThreat) Color.White else MaterialTheme.colorScheme.onSecondary,
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 56.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Call,
-                    contentDescription = null,
-                    modifier = Modifier.size(22.dp),
-                )
+        }
+        if (scan.reasons.isNotEmpty()) Details(copy.redFlagsTitle, Icons.Rounded.Info, headingColor,
+            scan.reasons.distinct().map { LocalizedStrings.flagLabel(it, lang) })
+        if (scan.actions.isNotEmpty()) Details(copy.safeActionsTitle, Icons.Rounded.VerifiedUser,
+            colors.onPrimaryContainer, scan.actions.map { localizedAction(it, lang) })
+        if (isThreat || isCaution) {
+            Button(onClick = onCall1930, shape = RoundedCornerShape(16.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = SignalColors.ThreatCrimson, contentColor = Color.White),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+                Icon(Icons.Rounded.Call, null)
                 Spacer(Modifier.width(10.dp))
-                Text(
-                    text = copy.call1930Button,
-                    style = MaterialTheme.typography.titleMedium,
-                )
+                Text(copy.call1930Button, style = type.titleMedium)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Details(title: String, icon: ImageVector, tint: Color, items: List<String>) {
+    var expanded by remember(items) { mutableStateOf(false) }
+    Surface(onClick = { expanded = !expanded }, shape = RoundedCornerShape(16.dp), shadowElevation = 1.dp) {
+        Column(Modifier.fillMaxWidth().padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Icon(icon, null, tint = tint)
+                Text(title, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+                Icon(if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null)
+            }
+            AnimatedVisibility(expanded) {
+                Column {
+                    items.forEach { Text("•  $it", Modifier.padding(top = 10.dp), style = MaterialTheme.typography.bodyMedium) }
+                }
             }
         }
     }

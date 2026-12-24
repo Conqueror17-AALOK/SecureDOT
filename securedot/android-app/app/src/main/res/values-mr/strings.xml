@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="share_scan_label">SecureDOT ने तपासा</string>
+    <string name="screen_label">SecureDOT स्क्रीन संरक्षण</string>
+    <string name="listener_label">SecureDOT सूचना तपासणी</string>
+    <string name="screen_disclosure">WhatsApp, WhatsApp Business, Google Messages, Telegram आणि Chrome मधील दिसणारा मजकूर फसवणुकीसाठी तपासतो. स्क्रीनवर इशारे दाखवतो. टॅप, टायपिंग किंवा स्क्रीनशॉट घेत नाही.</string>
+</resources>

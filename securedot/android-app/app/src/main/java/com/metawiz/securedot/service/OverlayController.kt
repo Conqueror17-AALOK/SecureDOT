@@ -2,6 +2,8 @@ package com.metawiz.securedot.service
 
 import android.accessibilityservice.AccessibilityService
 import android.annotation.SuppressLint
+import android.animation.ValueAnimator
+import android.view.animation.DecelerateInterpolator
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Rect
@@ -37,6 +39,22 @@ class OverlayController(private val service: AccessibilityService, private val v
     private val position = service.getSharedPreferences("dot_position", 0)
     private var right = position.getBoolean("right", true)
     private var dock = position.getFloat("height", .42f).coerceIn(0f, 1f)
+    private var snap: ValueAnimator? = null
+    private var touching = false
+    private var largeText = false
+    private var resize: ((Boolean) -> Unit)? = null
+    private val minimize = Runnable {
+        if (!expanded && !touching && state == DotState.IDLE) resize?.invoke(true)
+    }
+
+    private fun scheduleSize() {
+        val dot = orb ?: return
+        dot.removeCallbacks(minimize)
+        if (touching) return
+        if (expanded || state != DotState.IDLE) resize?.invoke(false)
+        else dot.postDelayed(minimize, 4500L)
+    }
+
     private var ambient = DotState.IDLE
     private var mode = Protection.OFF
     private val state get() = when {
@@ -63,7 +81,10 @@ class OverlayController(private val service: AccessibilityService, private val v
             val bounds = Rect(metrics.bounds)
             val bars = metrics.windowInsets.getInsetsIgnoringVisibility(
                 WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
-            bounds.inset(bars.left, bars.top, bars.right, bars.bottom)
+            bounds.left += bars.left
+            bounds.top += bars.top
+            bounds.right -= bars.right
+            bounds.bottom -= bars.bottom
             return bounds
         }
         val display = android.util.DisplayMetrics()
@@ -96,8 +117,9 @@ class OverlayController(private val service: AccessibilityService, private val v
     } catch (_: RuntimeException) { false }
 
     @SuppressLint("ClickableViewAccessibility")
-    fun show(language: String, night: Boolean, protection: Protection, signal: DotState) {
-        val changed = lang != language || dark != night || mode != protection || signal != ambient
+    fun show(language: String, night: Boolean, protection: Protection, signal: DotState, large: Boolean) {
+        val changed = largeText != large || lang != language || dark != night || mode != protection || signal != ambient
+        largeText = large
         lang = language
         dark = night
         mode = protection
@@ -105,7 +127,7 @@ class OverlayController(private val service: AccessibilityService, private val v
         if (orb != null) {
             if (changed) {
                 paint()
-                if (expanded) drawPanel()
+                if (expanded || current != null) drawPanel()
             }
             return
         }
@@ -123,8 +145,20 @@ class OverlayController(private val service: AccessibilityService, private val v
             elevation = dp(4).toFloat()
             setOnClickListener {
                 expanded = !expanded
+                scheduleSize()
                 if (expanded) dismissed = null
                 drawPanel()
+            }
+        }
+        resize = { compact ->
+            val target = if (compact) dp(48) else size
+            if (layout.width != target) {
+                val currentArea = viewport()
+                layout.width = target
+                layout.height = target
+                layout.x = if (right) currentArea.right - target else currentArea.left
+                layout.y = currentArea.top + ((currentArea.height() - target) * dock).roundToInt()
+                runCatching { wm.updateViewLayout(dot, layout) }
             }
         }
         val slop = ViewConfiguration.get(service).scaledTouchSlop
@@ -136,6 +170,10 @@ class OverlayController(private val service: AccessibilityService, private val v
         dot.setOnTouchListener { view, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
+                    touching = true
+                    snap?.cancel()
+                    dot.removeCallbacks(minimize)
+                    resize?.invoke(false)
                     startX = event.rawX
                     startY = event.rawY
                     originX = layout.x
@@ -147,21 +185,34 @@ class OverlayController(private val service: AccessibilityService, private val v
                     val dy = event.rawY - startY
                     moving = moving || abs(dx) > slop || abs(dy) > slop
                     if (moving) {
-                        layout.x = (originX + dx.toInt()).coerceIn(area.left, area.right - size)
-                        layout.y = (originY + dy.toInt()).coerceIn(area.top, area.bottom - size)
+                        val currentArea = viewport()
+                        layout.x = (originX + dx.toInt()).coerceIn(currentArea.left, currentArea.right - size)
+                        layout.y = (originY + dy.toInt()).coerceIn(currentArea.top, currentArea.bottom - size)
                         runCatching { wm.updateViewLayout(view, layout) }
                     }
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    if (moving) {
-                        right = layout.x + size/2 >= area.centerX()
-                        dock = (layout.y - area.top).toFloat() / (area.height() - size).coerceAtLeast(1)
+                    touching = false
+                    val currentArea = viewport()
+                    if (moving || layout.x != (if (right) currentArea.right - size else currentArea.left)) {
+                        right = layout.x + size/2 >= currentArea.centerX()
+                        dock = (layout.y - currentArea.top).toFloat() / (currentArea.height() - size).coerceAtLeast(1)
                         position.edit().putBoolean("right", right).putFloat("height", dock).apply()
                         view.background = dockBackground()
-                        layout.x = if (right) area.right - size else area.left
-                        runCatching { wm.updateViewLayout(view, layout) }
-                        drawPanel()
+                        val target = if (right) currentArea.right - size else currentArea.left
+                        snap = ValueAnimator.ofInt(layout.x, target).apply {
+                            duration = 220
+                            interpolator = DecelerateInterpolator()
+                            addUpdateListener {
+                                layout.x = it.animatedValue as Int
+                                runCatching { wm.updateViewLayout(view, layout) }
+                            }
+                            start()
+                        }
+                        hideCard()
+                        if (current != null) drawPanel()
                     } else if (event.actionMasked == MotionEvent.ACTION_UP) view.performClick()
+                    scheduleSize()
                 }
             }
             true
@@ -186,7 +237,11 @@ class OverlayController(private val service: AccessibilityService, private val v
         val dot = orb ?: return
         dot.contentDescription = "SecureDOT · " + statusText()
         dot.background = dockBackground()
+        if (state == DotState.DANGER && dot.state != DotState.DANGER) {
+            dot.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        }
         dot.state = state
+        scheduleSize()
     }
 
     fun startCheck() {
@@ -209,6 +264,7 @@ class OverlayController(private val service: AccessibilityService, private val v
             if (current != null) voice.stop()
             expanded = false
         }
+        if (next != null && next.key != current?.key) expanded = true
         current = next
         busy = analyzing
         paint()
@@ -216,6 +272,7 @@ class OverlayController(private val service: AccessibilityService, private val v
     }
 
     private fun drawPanel() {
+        val opening = panel == null
         remove(panel)
         panel = null
         val warning = current
@@ -231,7 +288,8 @@ class OverlayController(private val service: AccessibilityService, private val v
         }
         fun line(value: String, bold: Boolean = false, click: (() -> Unit)? = null) {
             column.addView(TextView(service).apply {
-                textSize = if (bold) 18f else 16f
+                val scale = service.resources.configuration.fontScale.coerceAtLeast(1f)
+                textSize = (if (bold) 18f else 16f) * (if (largeText) maxOf(1f, 1.28f / scale) else 1f)
                 setTextColor(ink)
                 text = value
                 gravity = Gravity.CENTER_VERTICAL
@@ -252,7 +310,7 @@ class OverlayController(private val service: AccessibilityService, private val v
             }
         } else {
             val hit = warning.hit
-            line("⚠ " + LocalizedStrings.scamLabel(hit.type, lang) + " · " + hit.score + "%", true) {
+            line("⚠ " + LocalizedStrings.scamLabel(hit.type, lang) + " · " + hit.score + "/100", true) {
                 expanded = !expanded
                 drawPanel()
             }
@@ -264,7 +322,7 @@ class OverlayController(private val service: AccessibilityService, private val v
                         Toast.makeText(service, it, Toast.LENGTH_SHORT).show()
                     }
                 }
-                line(copy.call1930Button, true) { dialCyberHelpline(service) }
+                line(copy.call1930Button, true) { dialCyberHelpline(service, lang) }
             }
         }
         if (expanded) line(words("Dismiss", "बंद करें", "बंद करा"), true) {
@@ -289,11 +347,20 @@ class OverlayController(private val service: AccessibilityService, private val v
         layout.x = anchor.left.coerceIn(area.left + dp(4), area.right - width - dp(4))
         layout.y = area.top + anchorY(anchor.top-area.top, anchor.bottom-area.top,
             view.measuredHeight, area.height(), dp(6))
-        if (attach(view, layout)) panel = view
+        if (attach(view, layout)) {
+            panel = view
+            if (opening) {
+                view.pivotY = if (layout.y < anchor.top) view.measuredHeight.toFloat() else 0f
+                view.scaleY = .85f
+                view.alpha = .45f
+                view.animate().scaleY(1f).alpha(1f).setDuration(175).start()
+            }
+        }
     }
 
     fun hideCard() {
         expanded = false
+        scheduleSize()
         remove(panel)
         panel = null
     }
@@ -301,6 +368,11 @@ class OverlayController(private val service: AccessibilityService, private val v
     fun hide() {
         if (current != null) voice.stop()
         hideCard()
+        snap?.cancel()
+        snap = null
+        touching = false
+        orb?.removeCallbacks(minimize)
+        resize = null
         remove(orb)
         orb = null
         current = null

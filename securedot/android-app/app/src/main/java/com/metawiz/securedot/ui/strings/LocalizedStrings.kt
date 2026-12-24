@@ -119,6 +119,8 @@ object LocalizedStrings {
             "ip_literal" -> "लिंकमध्ये वेबसाइटच्या नावाऐवजी थेट IP पत्ता आहे."
             "userinfo" -> "लिंकमध्ये दिशाभूल करणारे '@' चिन्ह वापरले आहे."
             "unverified_helpline" -> "हा हेल्पलाइन नंबर अधिकृत बँकेचा नाही."
+            "invalid_host" -> "लिंकमधील वेबसाइटचा पत्ता चुकीचा आहे."
+            "invalid_upi" -> "QR मधील UPI माहिती चुकीची किंवा अपूर्ण आहे."
             "suspicious_tld" -> "लिंकचा डोमेन प्रकार संशयास्पद आहे."
             "shortener" -> "खरा पत्ता लपवण्यासाठी शॉर्ट लिंक वापरली आहे."
             "unverified_vpa" -> "UPI आयडी सत्यापित नाही किंवा संशयास्पद आहे."
@@ -137,6 +139,8 @@ object LocalizedStrings {
             "ip_literal" -> "लिंक में वेबसाइट के नाम की जगह सीधा IP पता है।"
             "userinfo" -> "लिंक में भ्रमित करने वाला '@' चिन्ह है।"
             "unverified_helpline" -> "यह हेल्पलाइन नंबर आधिकारिक बैंक का नहीं है।"
+            "invalid_host" -> "लिंक में वेबसाइट का पता गलत है।"
+            "invalid_upi" -> "QR में UPI जानकारी गलत या अधूरी है।"
             "suspicious_tld" -> "इस लिंक का डोमेन संदिग्ध है।"
             "shortener" -> "असली पता छुपाने के लिए छोटी (short) लिंक उपयोग की गई है।"
             "unverified_vpa" -> "UPI आईडी असत्यापित या संदिग्ध है।"
@@ -155,6 +159,8 @@ object LocalizedStrings {
             "ip_literal" -> "Uses a raw IP address instead of a verified website domain."
             "userinfo" -> "Uses a misleading '@' character inside the URL."
             "unverified_helpline" -> "Mobile number near a support/KYC cue is not a verified helpline."
+            "invalid_host" -> "The website address in this link is malformed."
+            "invalid_upi" -> "The UPI payment data in this QR code is malformed."
             "suspicious_tld" -> "Uses a domain suffix frequently seen in scam campaigns."
             "shortener" -> "Uses a URL shortener that hides the true destination."
             "unverified_vpa" -> "The UPI ID pattern looks unverified or suspicious."
@@ -183,7 +189,7 @@ object LocalizedStrings {
         scanQrOrLink = "Scan QR / Link",
         scanQrOrLinkSub = "Paste or pick photo",
         checkCallAudio = "Check Call Audio",
-        checkCallAudioSub = "Offline ASR / text",
+        checkCallAudioSub = "Audio or transcript",
         languageTile = "Language",
         privacyPill = "No raw chats stored",
         phaseNote = "Manage screen or notification access in Live Protection. Manual scans always work.",
@@ -199,12 +205,12 @@ object LocalizedStrings {
         pickAudioButton = "Pick Call Audio",
         analyzingTitle = "Analyzing…",
         analyzingSubtitle = "Scrubbing OTPs & numbers locally before scoring.",
-        threatTitle = "Caution — Likely Scam",
+        threatTitle = "Likely scam",
         safeTitle = "Looks Safe",
         cautionTitle = "Verify Before Acting",
-        listenButton = "ऐका / Listen",
+        listenButton = "Listen",
         stopListeningButton = "Stop Audio",
-        call1930Button = "Report / Call 1930",
+        call1930Button = "Report scam · Call 1930",
         redFlagsTitle = "Why this was flagged",
         safeActionsTitle = "Safe Next Steps",
         settingsTitle = "Settings",
@@ -218,7 +224,7 @@ object LocalizedStrings {
         daylightMode = "High-Contrast Daylight",
         darkShowcaseMode = "Dark Showcase Mode",
         privacyGuaranteesButton = "Privacy Guarantees (DPDP)",
-        resetStatsButton = "Clear Anonymized Counts",
+        resetStatsButton = "Clear activity",
         privacyTitle = "Privacy Guarantees",
         privacyBullets = listOf(
             "OTPs, UPI PINs, PAN, Aadhaar, card numbers, account numbers, names, and phone numbers are scrubbed locally before any optional API request.",
@@ -246,7 +252,7 @@ object LocalizedStrings {
         scanQrOrLink = "QR / लिंक तपासा",
         scanQrOrLinkSub = "पेस्ट किंवा फोटो निवडा",
         checkCallAudio = "कॉल ऑडिओ तपासा",
-        checkCallAudioSub = "ऑफलाइन ASR / मजकूर",
+        checkCallAudioSub = "ऑडिओ किंवा मजकूर",
         languageTile = "भाषा",
         privacyPill = "मूळ चॅट साठवले जात नाहीत",
         phaseNote = "स्क्रीन किंवा सूचना तपासण्यासाठी लाइव्ह संरक्षण निवडा.",
@@ -265,7 +271,7 @@ object LocalizedStrings {
         threatTitle = "सावधान — संभाव्य फसवणूक",
         safeTitle = "सुरक्षित दिसत आहे",
         cautionTitle = "कृतीपूर्वी खात्री करा",
-        listenButton = "ऐका / Listen",
+        listenButton = "ऐका",
         stopListeningButton = "थांबवा",
         call1930Button = "तक्रार / 1930 वर कॉल करा",
         redFlagsTitle = "हा धोका का आढळला",
@@ -281,7 +287,7 @@ object LocalizedStrings {
         daylightMode = "हाय-कॉन्ट्रास्ट डेलाइट मोड",
         darkShowcaseMode = "डार्क शोकेस मोड",
         privacyGuaranteesButton = "गोपनीयता हमी (DPDP)",
-        resetStatsButton = "अनामित संख्या साफ करा",
+        resetStatsButton = "इतिहास साफ करा",
         privacyTitle = "गोपनीयता हमी",
         privacyBullets = listOf(
             "OTP, UPI PIN, PAN, आधार, कार्ड नंबर, खाते क्रमांक, नावे आणि फोन नंबर कोणत्याही सर्व्हरला पाठवण्यापूर्वी फोनवरच लपवले जातात.",
@@ -309,7 +315,7 @@ object LocalizedStrings {
         scanQrOrLink = "QR / लिंक जांचें",
         scanQrOrLinkSub = "पेस्ट या फोटो चुनें",
         checkCallAudio = "कॉल ऑडियो जांचें",
-        checkCallAudioSub = "ऑफलाइन ASR / टेक्स्ट",
+        checkCallAudioSub = "ऑडियो या टेक्स्ट",
         languageTile = "भाषा",
         privacyPill = "मूल चैट सेव नहीं होती",
         phaseNote = "स्क्रीन या सूचनाओं की जाँच के लिए लाइव सुरक्षा चुनें।",
@@ -328,7 +334,7 @@ object LocalizedStrings {
         threatTitle = "सावधान — संभावित धोखाधड़ी",
         safeTitle = "सुरक्षित लगता है",
         cautionTitle = "कार्रवाई से पहले पुष्टि करें",
-        listenButton = "ऐका / Listen",
+        listenButton = "सुनें",
         stopListeningButton = "रोकें",
         call1930Button = "रिपोर्ट / 1930 पर कॉल करें",
         redFlagsTitle = "यह चेतावनी क्यों मिली",
@@ -344,7 +350,7 @@ object LocalizedStrings {
         daylightMode = "हाई-कॉन्ट्रास्ट डेलाइट",
         darkShowcaseMode = "डार्क शोकेस मोड",
         privacyGuaranteesButton = "गोपनीयता गारंटी (DPDP)",
-        resetStatsButton = "अनाम गिनती साफ करें",
+        resetStatsButton = "इतिहास मिटाएँ",
         privacyTitle = "गोपनीयता गारंटी",
         privacyBullets = listOf(
             "OTP, UPI PIN, PAN, आधार, कार्ड नंबर, खाता नंबर, नाम और फोन नंबर किसी भी वैकल्पिक API अनुरोध से पहले फोन पर ही हटा दिए जाते हैं।",

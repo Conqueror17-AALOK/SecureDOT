@@ -5,11 +5,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -31,7 +30,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.metawiz.securedot.data.Options
 import com.metawiz.securedot.data.Protection
-import com.metawiz.securedot.ml.ModelState
 import com.metawiz.securedot.ui.components.ActionTile
 import com.metawiz.securedot.ui.components.DotState
 import com.metawiz.securedot.ui.components.SecureDot
@@ -42,8 +40,6 @@ import com.metawiz.securedot.ui.theme.SignalColors
 @Composable
 fun HomeScreen(
     options: Options,
-    modelState: ModelState,
-    asrReady: Boolean,
     ready: Boolean,
     notificationState: DotState,
     onManageProtection: () -> Unit,
@@ -51,7 +47,7 @@ fun HomeScreen(
     onOpenScan: () -> Unit,
     onOpenAudioScan: () -> Unit,
     onCycleLanguage: () -> Unit,
-    onOpenSettings: () -> Unit,
+    onActivity: () -> Unit,
     onOpenPrivacy: () -> Unit,
 ) {
     val copy = LocalizedStrings.forLang(options.lang)
@@ -61,12 +57,12 @@ fun HomeScreen(
     val colors = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
     val green = if (options.dark) SignalColors.SafeTextDark else Color(0xFF008459)
-    val topColor = when (state) {
+    val topColor by animateColorAsState(when (state) {
         DotState.DANGER -> colors.errorContainer
         DotState.ANALYZING, DotState.CAUTION -> if (options.dark)
             SignalColors.AnalyzingContainerDark else SignalColors.AnalyzingContainerLight
         DotState.IDLE -> if (options.dark) Color(0xFF10382F) else Color(0xFFD4F9E8)
-    }
+    }, label = "Protection background")
     var guide by remember { mutableStateOf(false) }
     if (guide) DotGuide(copy) { guide = false }
 
@@ -74,24 +70,15 @@ fun HomeScreen(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState())
             .background(Brush.verticalGradient(listOf(topColor, colors.background),
                 endY = with(LocalDensity.current) { 414.dp.toPx() }))
-            .safeDrawingPadding()
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top))
             .padding(horizontal = 16.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(buildAnnotatedString {
-                append("Secure")
-                withStyle(SpanStyle(color = green)) { append("DOT") }
-            }, modifier = Modifier.weight(1f), style = type.headlineLarge,
-                fontWeight = FontWeight.ExtraBold, letterSpacing = (-1).sp)
-            Surface(onClick = onOpenSettings, shape = CircleShape,
-                shadowElevation = 3.dp, modifier = Modifier.size(48.dp)) {
-                Icon(Icons.Outlined.Settings, copy.settingsTitle, Modifier.padding(11.dp))
-            }
-        }
+        Wordmark()
+        Text(copy.appTagline, style = type.labelMedium, color = colors.onSurfaceVariant)
         Box(Modifier.clickable(role = Role.Button, onClickLabel = copy.dotGuide) { guide = true }
             .semantics(mergeDescendants = true) { }, contentAlignment = Alignment.Center) {
-            SecureDot(state, Modifier.fillMaxWidth().height(206.dp), hero = true)
+            SecureDot(state, Modifier.fillMaxWidth().height(238.dp), hero = true)
             Icon(Icons.Rounded.Info, copy.dotGuide, Modifier.align(Alignment.BottomEnd)
                 .padding(9.dp).size(20.dp), tint = colors.onSurfaceVariant.copy(alpha = .72f))
         }
@@ -152,32 +139,13 @@ fun HomeScreen(
                 onCycleLanguage, Modifier.weight(1f))
         }
 
-        SectionTitle(copy.alertsSummaryTitle)
-        Surface(shape = RoundedCornerShape(20.dp), shadowElevation = 3.dp) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
-                val danger = colors.onErrorContainer
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Stat(options.totalScans, copy.scansLabel, green)
-                    VerticalDivider(Modifier.height(38.dp))
-                    Stat(options.count, copy.threatsLabel, if (options.count > 0) danger else green)
-                }
-                options.categoryCounts.entries.sortedByDescending { it.value }.take(4).forEach { (key, n) ->
-                    HorizontalDivider(Modifier.padding(vertical = 8.dp))
-                    Row {
-                        Text(LocalizedStrings.scamLabel(key, options.lang),
-                            Modifier.weight(1f), style = type.bodyMedium)
-                        Text(n.toString(), style = type.labelLarge, color = danger)
-                    }
-                }
-            }
-        }
+        Spacer(Modifier.height(16.dp))
+        Totals(options, onActivity)
         TextButton(onClick = onOpenPrivacy, modifier = Modifier.padding(vertical = 6.dp)) {
             Icon(Icons.Rounded.Lock, null, Modifier.size(18.dp), tint = green)
             Spacer(Modifier.width(8.dp))
             Text(copy.privacyPill, color = green, style = type.labelMedium)
         }
-        Text("${copy.modelStatusTitle} · TFLite ${modelState.name} · ASR ${if (asrReady) "READY" else "Unavailable"}",
-            style = type.labelMedium, color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
     }
 }
 
@@ -188,10 +156,17 @@ private fun SectionTitle(text: String) {
 }
 
 @Composable
-private fun RowScope.Stat(value: Int, label: String, accent: Color) {
-    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value.toString(), style = MaterialTheme.typography.headlineMedium, color = accent)
-        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+internal fun Wordmark() {
+    val green = MaterialTheme.colorScheme.onPrimaryContainer
+    val accent = if (green == SignalColors.SafeTextLight) Color(0xFF008459) else green
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+        Icon(Icons.Rounded.VerifiedUser, null, Modifier.size(32.dp), tint = green)
+        Spacer(Modifier.width(6.dp))
+        Text(buildAnnotatedString {
+            append("Secure")
+            withStyle(SpanStyle(color = accent)) { append("DOT") }
+        }, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.ExtraBold,
+            letterSpacing = (-1).sp)
     }
 }
 

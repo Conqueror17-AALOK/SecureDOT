@@ -5,6 +5,9 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -129,11 +132,16 @@ private val SecureDotTypography = Typography(
 @Composable
 fun SecureDotTheme(
     darkMode: Boolean = false,
+    largeText: Boolean = false,
     content: @Composable () -> Unit,
 ) {
-    MaterialTheme(
-        colorScheme = if (darkMode) ShowcaseDarkColors else DaylightColors,
-        typography = SecureDotTypography,
-        content = content,
-    )
+    val system = LocalDensity.current
+    val density = if (largeText) Density(system.density, maxOf(system.fontScale, 1.28f)) else system
+    CompositionLocalProvider(LocalDensity provides density) {
+        MaterialTheme(
+            colorScheme = if (darkMode) ShowcaseDarkColors else DaylightColors,
+            typography = SecureDotTypography,
+            content = content,
+        )
+    }
 }

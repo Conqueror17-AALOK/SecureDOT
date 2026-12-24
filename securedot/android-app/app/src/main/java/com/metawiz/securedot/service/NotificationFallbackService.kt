@@ -100,7 +100,7 @@ class NotificationFallbackService : NotificationListenerService() {
         manager.notify(ID, Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_alert)
             .setContentTitle(copy.threatTitle)
-            .setContentText(LocalizedStrings.scamLabel(hit.type, lang) + " · " + hit.score + "%")
+            .setContentText(LocalizedStrings.scamLabel(hit.type, lang) + " · " + hit.score + "/100")
             .setContentIntent(open).setAutoCancel(true).setTimeoutAfter(90_000)
             .setVisibility(Notification.VISIBILITY_SECRET).setLocalOnly(true).build())
         signal.warning(true)

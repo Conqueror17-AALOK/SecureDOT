@@ -1,6 +1,7 @@
 package com.metawiz.securedot.audio
 
 import android.content.Context
+import com.metawiz.securedot.ui.strings.words
 import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.MediaPlayer
@@ -26,7 +27,7 @@ class HumanVoiceAlertPlayer(private val context: Context, private val scope: Cor
         if (task?.isActive == true) return stop()
         val audio = context.getSystemService(AudioManager::class.java)
         if (audio?.getStreamVolume(AudioManager.STREAM_MUSIC) == 0) {
-            val message = "Media volume is off. Turn it up and tap Listen again."
+            val message = lang.words("Media volume is off. Turn it up and tap Listen again.", "मीडिया की आवाज़ बढ़ाकर फिर सुनें।", "मीडियाचा आवाज वाढवून पुन्हा ऐका.")
             stop(message)
             onNotice(message)
             return
@@ -44,7 +45,7 @@ class HumanVoiceAlertPlayer(private val context: Context, private val scope: Cor
                 false
             }
             ensureActive()
-            val message = if (ok) "" else "Voice unavailable. Install an offline voice in Android Text-to-speech settings."
+            val message = if (ok) "" else lang.words("Voice unavailable. Install an offline voice in Android Text-to-speech settings.", "Android की टेक्स्ट-टू-स्पीच सेटिंग में ऑफ़लाइन आवाज़ जोड़ें।", "Android च्या टेक्स्ट-टू-स्पीच सेटिंग्जमध्ये ऑफलाइन आवाज जोडा.")
             updates.value = Playback(message = message)
             if (!ok) onNotice(message)
         }
@@ -88,7 +89,7 @@ class HumanVoiceAlertPlayer(private val context: Context, private val scope: Cor
                 val voice = voices.filter { it.locale.language == language }
                     .maxByOrNull { it.quality + if (it.locale.country == "IN") 1 else 0 } ?: continue
                 if (tts.setVoice(voice) != TextToSpeech.SUCCESS) continue
-                val notice = if (language != lang) "Using English because the selected offline voice is unavailable." else ""
+                val notice = if (language != lang) lang.words("Using English because the selected offline voice is unavailable.", "चुनी हुई आवाज़ उपलब्ध नहीं है। अंग्रेज़ी में सुनें।", "निवडलेला आवाज उपलब्ध नाही. इंग्रजीत ऐका.") else ""
                 updates.value = Playback(playing = true, message = notice)
                 if (notice.isNotEmpty()) onNotice(notice)
                 if (readLine(tts, line, language)) return true

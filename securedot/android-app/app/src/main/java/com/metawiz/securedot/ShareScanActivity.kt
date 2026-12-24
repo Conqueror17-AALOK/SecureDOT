@@ -43,7 +43,7 @@ class ShareScanActivity : ComponentActivity() {
                 val bars = if (options.dark) SystemBarStyle.dark(0) else SystemBarStyle.light(0, 0)
                 enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
             }
-            SecureDotTheme(darkMode = options.dark) {
+            SecureDotTheme(darkMode = options.dark, largeText = options.largeText) {
                 key(payload) {
                     Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
                         ScanScreen(

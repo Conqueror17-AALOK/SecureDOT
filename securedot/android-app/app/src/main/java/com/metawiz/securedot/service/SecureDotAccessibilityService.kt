@@ -48,7 +48,7 @@ class SecureDotAccessibilityService : AccessibilityService() {
         val options = live
         val state = floatingState(options, unlocked(), app.notificationSignal.state.value, app.manualSignal.value)
         if (state != null && options != null) {
-            overlay.show(options.lang, options.dark, options.mode, state)
+            overlay.show(options.lang, options.dark, options.mode, state, options.largeText)
         } else if (foreground == null || !unlocked()) {
             overlay.hide()
         }
@@ -133,7 +133,7 @@ class SecureDotAccessibilityService : AccessibilityService() {
                 throw cancelled
             } catch (_: RuntimeException) { null }
             if (nodes == null || identity() != active) return@launch clearWindow()
-            overlay.show(options.lang, options.dark, options.mode, app.manualSignal.value)
+            overlay.show(options.lang, options.dark, options.mode, app.manualSignal.value, options.largeText)
             if (nodes.isNotEmpty()) overlay.startCheck()
             work = launch {
                 try {

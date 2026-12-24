@@ -20,11 +20,11 @@ enum class DotState(val frame: Int, val tint: Int, val period: Long) {
 }
 
 @Composable
-fun SecureDot(state: DotState, modifier: Modifier = Modifier, hero: Boolean = false) {
+fun SecureDot(state: DotState, modifier: Modifier = Modifier, hero: Boolean = false, glasses: Float = 1f) {
     AndroidView(
         factory = { SecureDotView(it, hero) },
         modifier = modifier,
-        update = { it.state = state },
+        update = { it.state = state; it.glasses = glasses },
     )
 }
 
@@ -46,6 +46,7 @@ class SecureDotView(context: Context, private val hero: Boolean = false) : View(
     // The original PNG has three square cells, left to right. Decode just the
     // requested cell and downsample for small windows. Access is on the UI thread.
     @Suppress("DEPRECATION")
+    @android.annotation.SuppressLint("ResourceType")
     private fun texture(frame: Int) = textures.getOrPut(frame to hero) {
         resources.openRawResource(R.drawable.securedot_states).use { stream ->
             val sheet = BitmapRegionDecoder.newInstance(stream, false)!!
@@ -79,6 +80,41 @@ class SecureDotView(context: Context, private val hero: Boolean = false) : View(
         quadTo(-.15f, .15f, -1f, 0f)
         quadTo(-.15f, -.15f, 0f, -1f)
     }
+    var glasses = 1f
+        set(value) {
+            if (field != value) {
+                field = value
+                invalidate()
+            }
+        }
+
+    // Lift the lenses from the supplied green texture, then settle them onto the face.
+    private fun entrance(c: Canvas) {
+        val source = texture(0)
+        val area = RectF(-.9f, -.9f, .9f, .9f)
+        c.drawBitmap(source, null, area, paint)
+        val lenses = Path().apply {
+            addCircle(-.232f, -.04f, .174f, Path.Direction.CW)
+            addCircle(.25f, -.04f, .174f, Path.Direction.CW)
+            addRect(-.12f, -.074f, .12f, -.006f, Path.Direction.CW)
+        }
+        paint.shader = LinearGradient(-.18f, -.24f, .04f, .16f,
+            0xFFC1DED1.toInt(), 0xFF36B87D.toInt(), Shader.TileMode.CLAMP)
+        c.drawPath(lenses, paint)
+        paint.shader = null
+        paint.color = 0xFF14372D.toInt()
+        c.drawCircle(-.22f, -.04f, .035f, paint)
+        c.drawCircle(.23f, -.04f, .035f, paint)
+        c.save()
+        val rise = 1f - glasses
+        c.translate(0f, -rise * rise * .94f + .04f * sin(glasses * PI.toFloat()))
+        c.rotate(-18f * rise)
+        c.clipPath(lenses)
+        paint.alpha = (255 * (glasses * 4).coerceAtMost(1f)).toInt()
+        c.drawBitmap(source, null, area, paint)
+        c.restore()
+    }
+
     private var phase = 0f
     private val clock = ValueAnimator.ofFloat(0f, (2 * PI).toFloat()).apply {
         repeatCount = ValueAnimator.INFINITE
@@ -163,6 +199,10 @@ class SecureDotView(context: Context, private val hero: Boolean = false) : View(
             c.drawArc(-.92f, -.92f, .92f, .92f, angle, 105f, false, paint)
             c.drawArc(-.92f, -.92f, .92f, .92f, angle + 180f, 55f, false, paint)
         } else if (danger) {
+            paint.style = Paint.Style.FILL
+            paint.alpha = (34 + pulse * 42).toInt()
+            c.drawCircle(0f, 0f, .94f, paint)
+            paint.style = Paint.Style.STROKE
             paint.strokeWidth = .055f
             paint.alpha = (230 - 160 * pulse).toInt()
             c.drawCircle(0f, 0f, .85f + .09f * pulse, paint)
@@ -176,13 +216,19 @@ class SecureDotView(context: Context, private val hero: Boolean = false) : View(
         c.drawCircle(0f, 0f, 1f, shadow)
         c.restore()
         paint.alpha = 255
-        val yaw = (if (scanning) .34f else .18f) * wave
+        if (glasses < 1f) {
+            entrance(c)
+            c.restore()
+            return
+        }
+        val glance = max(0f, cos(phase)).pow(8) * sin(phase * 4)
+        val yaw = if (scanning) .34f * wave else .16f * wave + .14f * glance
         val pitch = .095f * cos(phase)
         val cy = cos(yaw)
         val sy = sin(yaw)
         val cp = cos(pitch)
         val sp = sin(pitch)
-        val scale = if (danger) .86f + .06f * pulse else .9f
+        val scale = if (danger) .86f + .06f * pulse else .91f + .019f * cos(phase)
         val lift = .053f * wave
         // Rotate the textured dome about two axes, then project it from z = 5.
         for (i in depth.indices) {
